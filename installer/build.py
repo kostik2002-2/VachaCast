@@ -24,7 +24,7 @@ def main():
     if not args.licenses.is_dir() or not any(args.licenses.rglob("*")):
         parser.error("Rust dependency licenses are required")
     out = ROOT / "artifacts/VachaCast-Setup"
-    out.mkdir(exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
     brand = out / "brand"
     brand.mkdir(exist_ok=True)
     for name, size in [("vachacast-logo.png", (432, 144)), ("vachacast-icon.png", (256, 256))]:
