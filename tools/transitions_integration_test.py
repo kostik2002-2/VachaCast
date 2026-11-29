@@ -22,19 +22,19 @@ def main():
  (ROOT/'private').mkdir(exist_ok=True);report={'passed':False,'modes':[]}
  for fade in a.seconds:
   lab=Path(tempfile.mkdtemp(dir=ROOT/'private',prefix=f'transition-{fade}-'));data=lab/'data';hp,ip=port(),port();base=f'http://127.0.0.1:{hp}'
-  password=secrets.token_hex(24);source=secrets.token_hex(24);env={**os.environ,'POMEXA_DATA':str(data),'POMEXA_SITE':str(lab/'site'),'POMEXA_BIND':f'127.0.0.1:{hp}','POMEXA_ICECAST':f'127.0.0.1:{ip}','POMEXA_SOURCE_PASSWORD':source,'POMEXA_ADMIN_PASSWORD':password,'POMEXA_ADMIN_SECURE_COOKIE':'false','RUST_LOG':'info'}
+  password=secrets.token_hex(24);source=secrets.token_hex(24);env={**os.environ,'VACHACAST_DATA':str(data),'VACHACAST_SITE':str(lab/'site'),'VACHACAST_BIND':f'127.0.0.1:{hp}','VACHACAST_ICECAST':f'127.0.0.1:{ip}','VACHACAST_SOURCE_PASSWORD':source,'VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false','RUST_LOG':'info'}
   originals=[];ids=[]
   for i,freq in enumerate([330,880,550] if a.controls else [330,880]):
    path=lab/f'{i}.mp3';subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i',f'sine=frequency={freq}:duration=10','-ar','44100','-ac','2','-c:a','libmp3lame','-b:a','320k','-metadata',f'artist=Transition{i}','-metadata',f'title=Tone{i}',str(path)],check=True)
    item=subprocess.run([str(a.binary.resolve()),'import',str(path)],env=env,check=True,capture_output=True,text=True);ids.append(json.loads(item.stdout.strip().splitlines()[-1])['id']);originals.append(path)
-  with sqlite3.connect(data/'pomexa.sqlite3') as db:
+  with sqlite3.connect(data/'vachacast.sqlite3') as db:
    db.executemany('INSERT INTO playlist_tracks VALUES(?,?)',[('main',i) for i in ids[:2]]);db.executemany('INSERT INTO queue(track_id) VALUES(?)',[(ids[i%2],) for i in range(12)]);db.execute('UPDATE audio_settings SET transition_seconds=?',(fade,))
   before={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (data/'library').glob('*.mp3')}
   resources=a.icecast.resolve().parent.parent/'share/icecast2';cfg=lab/'icecast.xml';cfg.write_text(f'<icecast><location>Transition lab</location><admin>test@example.invalid</admin><hostname>localhost</hostname><limits><clients>20</clients><sources>2</sources><source-timeout>8</source-timeout><queue-size>131072</queue-size><burst-size>16384</burst-size></limits><authentication><source-password>{source}</source-password><relay-password>{source}</relay-password><admin-user>admin</admin-user><admin-password>{source}</admin-password></authentication><listen-socket><port>{ip}</port><bind-address>127.0.0.1</bind-address></listen-socket><paths><basedir>{lab}</basedir><logdir>{lab}</logdir><webroot>{resources}/web</webroot><adminroot>{resources}/admin</adminroot></paths><logging><accesslog>-</accesslog><errorlog>-</errorlog><loglevel>2</loglevel></logging><security><chroot>0</chroot></security></icecast>')
   ilog=(lab/'ice.log').open('wb');elog=(lab/'engine.log').open('wb');ice=subprocess.Popen([str(a.icecast.resolve()),'-c',str(cfg)],stdout=ilog,stderr=ilog);engine=subprocess.Popen([str(a.binary.resolve()),'serve'],env=env,stdout=elog,stderr=elog)
   jar=http.cookiejar.CookieJar();client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar));csrf='';recording=bytearray();finish=threading.Event();capture_errors=[]
   def req(path,body=None,status=200,headers=None,anonymous=False):
-   h={'content-type':'application/json','x-pomexa-csrf':csrf};h.update(headers or {});q=urllib.request.Request(base+path,None if body is None else json.dumps(body).encode(),h)
+   h={'content-type':'application/json','x-vachacast-csrf':csrf};h.update(headers or {});q=urllib.request.Request(base+path,None if body is None else json.dumps(body).encode(),h)
    try:r=urllib.request.urlopen(q,timeout=10) if anonymous else client.open(q,timeout=10)
    except urllib.error.HTTPError as e:r=e
    raw=r.read();assert r.status==status,(path,r.status,raw[:200]);return json.loads(raw) if raw else None
@@ -44,12 +44,12 @@ def main():
     try:req('/api/status');break
     except OSError:assert time.monotonic()<end;time.sleep(.05)
    csrf=req('/admin/api/login',{'password':password})['csrf'];assert req('/admin/api/transitions')['settings']['seconds']==fade
-   req('/admin/api/transitions',status=401,anonymous=True);req('/admin/api/transitions',{'seconds':fade,'revision':0},403,{'x-pomexa-csrf':''});req('/admin/api/transitions',{'seconds':fade,'revision':0},403,{'Origin':'https://evil.invalid'});req('/admin/api/transitions',{'seconds':4,'revision':0},400)
+   req('/admin/api/transitions',status=401,anonymous=True);req('/admin/api/transitions',{'seconds':fade,'revision':0},403,{'x-vachacast-csrf':''});req('/admin/api/transitions',{'seconds':fade,'revision':0},403,{'Origin':'https://evil.invalid'});req('/admin/api/transitions',{'seconds':4,'revision':0},400)
    def capture():
     try:
      until=time.monotonic()+20
      while True:
-      try:response=urllib.request.urlopen(base+'/listen/pomexa/radio.mp3',timeout=15);break
+      try:response=urllib.request.urlopen(base+'/listen/vachacast/radio.mp3',timeout=15);break
       except urllib.error.HTTPError:assert time.monotonic()<until;time.sleep(.05)
      with response:
       while not finish.is_set():
@@ -95,10 +95,10 @@ def main():
     fifth=wait_next(fourth);assert abs(fifth['started_at']-fourth['started_at']-7)<.5
     playlist=req('/admin/api/playlists',{'name':'Scheduled synthetic tone'},201)['playlist']
     # Configure the disposable database only. Owner storage is never used.
-    with sqlite3.connect(data/'pomexa.sqlite3') as db:db.execute('INSERT INTO playlist_tracks VALUES(?,?)',(playlist['id'],ids[2]))
+    with sqlite3.connect(data/'vachacast.sqlite3') as db:db.execute('INSERT INTO playlist_tracks VALUES(?,?)',(playlist['id'],ids[2]))
     def schedule(interrupt):
      due=int(time.time())+2
-     with sqlite3.connect(data/'pomexa.sqlite3') as db:
+     with sqlite3.connect(data/'vachacast.sqlite3') as db:
       db.execute("INSERT OR REPLACE INTO playlist_settings(playlist_id,enabled,schedule_at,interrupt,schedule_status) VALUES(?,1,?,?, 'pending')",(playlist['id'],due,int(interrupt)))
      return due
     due=schedule(True);scheduled=wait_next(fifth)

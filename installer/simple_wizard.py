@@ -49,7 +49,7 @@ class SimpleWizard(wizard.Wizard):
         self.show_admin = tk.BooleanVar(master=root)
         self.site_choice = tk.StringVar(master=root, value="default")
         super().__init__(root)
-        root.title("VachaCast 0.4.1 — простая установка")
+        root.title("VachaCast 0.4.2 — простая установка")
         root.minsize(730, 610)
         self.fields["admin"].trace_add("write", lambda *_: self.saved_password.set(False))
 

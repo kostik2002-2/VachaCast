@@ -24,17 +24,17 @@ def main():
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
         base = f'http://127.0.0.1:{port}'
-        env = {**os.environ, 'POMEXA_DATA': str(data), 'POMEXA_SITE': str(lab / 'site'),
-               'POMEXA_BIND': f'127.0.0.1:{port}', 'POMEXA_ICECAST': '127.0.0.1:1',
-               'POMEXA_ADMIN_PASSWORD': password, 'POMEXA_ADMIN_SECURE_COOKIE': 'false',
-               'POMEXA_SOURCE_PASSWORD': secrets.token_hex(24)}
+        env = {**os.environ, 'VACHACAST_DATA': str(data), 'VACHACAST_SITE': str(lab / 'site'),
+               'VACHACAST_BIND': f'127.0.0.1:{port}', 'VACHACAST_ICECAST': '127.0.0.1:1',
+               'VACHACAST_ADMIN_PASSWORD': password, 'VACHACAST_ADMIN_SECURE_COOKIE': 'false',
+               'VACHACAST_SOURCE_PASSWORD': secrets.token_hex(24)}
         fixture = lab / 'settings-synthetic.mp3'
         subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i','sine=frequency=440:duration=2',
                         '-ar','44100','-ac','2','-c:a','libmp3lame','-b:a','320k',
                         '-metadata','artist=VachaCast Test','-metadata','title=Settings fixture',str(fixture)],check=True)
         imported = subprocess.run([str(a.binary.resolve()),'import',str(fixture)],env=env,check=True,capture_output=True,text=True)
         track_id = json.loads(imported.stdout.strip().splitlines()[-1])['id']
-        with sqlite3.connect(data / 'pomexa.sqlite3') as c:
+        with sqlite3.connect(data / 'vachacast.sqlite3') as c:
             # Simulate an actual schema-5 database: no new tables, existing pause retained.
             c.executescript('DROP TABLE radio_settings;DROP TABLE admin_credentials;UPDATE broadcast_control SET paused=1,revision=9;PRAGMA user_version=5;')
             tables = [x[0] for x in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")]
@@ -43,7 +43,7 @@ def main():
         client = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         csrf = ''
         def request(path, body=None, status=200, headers=None, anonymous=False, method=None):
-            h = {'content-type':'application/json','x-pomexa-csrf':csrf}; h.update(headers or {})
+            h = {'content-type':'application/json','x-vachacast-csrf':csrf}; h.update(headers or {})
             req = urllib.request.Request(base+path, None if body is None else json.dumps(body).encode(), h, method=method)
             try:
                 r = urllib.request.urlopen(req,timeout=15) if anonymous else client.open(req,timeout=15)
@@ -53,7 +53,7 @@ def main():
             return (json.loads(raw) if r.headers.get_content_type()=='application/json' and raw else raw),r.headers
         def start(enabled=True):
             current = dict(env)
-            if not enabled: current.pop('POMEXA_ADMIN_PASSWORD')
+            if not enabled: current.pop('VACHACAST_ADMIN_PASSWORD')
             log = (lab / f'engine-{len(processes)}.log').open('wb')
             p = subprocess.Popen([str(a.binary.resolve()),'serve'],env=current,stdout=log,stderr=log)
             processes.append(p)
@@ -65,7 +65,7 @@ def main():
                     assert time.monotonic()<end; time.sleep(.05)
         try:
             engine = start()
-            with sqlite3.connect(data / 'pomexa.sqlite3') as c:
+            with sqlite3.connect(data / 'vachacast.sqlite3') as c:
                 assert c.execute('PRAGMA user_version').fetchone()[0]==6
                 assert {t:c.execute('SELECT * FROM "'+t+'" ORDER BY rowid').fetchall() for t in tables}==before
             report['checks'].append('Schema5 to6 preserves all prior tables, tracks, sources, memberships, queue, bags and paused intent/revision')
@@ -75,7 +75,7 @@ def main():
             request('/admin/api/password',{'current_password':password,'new_password':new_password,'confirmation':new_password},401,anonymous=True)
             csrf = request('/admin/api/login',{'password':password})[0]['csrf']
             value = request('/admin/api/settings')[0]['settings']; value.update(name='Тестовая станция',description='Музыка & речь')
-            request('/admin/api/settings',value,403,{'x-pomexa-csrf':''})
+            request('/admin/api/settings',value,403,{'x-vachacast-csrf':''})
             request('/admin/api/settings',value,403,{'Origin':'https://evil.invalid'})
             value = request('/admin/api/settings',value)[0]['settings']
             request('/admin/api/settings',{**value,'revision':0},409)
@@ -83,7 +83,7 @@ def main():
             request('/admin/api/settings',{**value,'description':'x'*501},400)
             request('/admin/api/settings',{**value,'transition':'crossfade'},422)
             assert request('/api/nowplaying')[0]['station']['name']=='Тестовая станция'
-            request('/admin/api/backup',{},403,{'x-pomexa-csrf':''})
+            request('/admin/api/backup',{},403,{'x-vachacast-csrf':''})
             request('/admin/api/backup',{},403,{'Origin':'https://evil.invalid'})
             request('/admin/api/backup',status=405)
             info = request('/admin/api/storage')[0]
@@ -103,7 +103,7 @@ def main():
             except urllib.error.HTTPError as e: assert e.code==401
             request('/admin/api/login',{'password':password},401)
             csrf=request('/admin/api/login',{'password':new_password})[0]['csrf']
-            with sqlite3.connect(data/'pomexa.sqlite3') as c:
+            with sqlite3.connect(data/'vachacast.sqlite3') as c:
                 salt,stored=c.execute('SELECT salt,hash FROM admin_credentials').fetchone()
                 assert stored==hashlib.pbkdf2_hmac('sha256',new_password.encode(),salt,600000)
             raw,headers=request('/admin/api/backup',{})

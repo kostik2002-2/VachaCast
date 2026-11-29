@@ -24,7 +24,7 @@ artist/track time windows and a timezone selector are not implemented here.
 
 ## Password rotation
 
-`POMEXA_ADMIN_PASSWORD` remains the explicit enable/bootstrap setting. An absent
+`VACHACAST_ADMIN_PASSWORD` remains the explicit enable/bootstrap setting. An absent
 or empty setting disables the administration, including when a saved verifier
 exists. Existing bootstrap validation (24–256 UTF-8 bytes) is retained.
 
@@ -91,7 +91,7 @@ and stream/API names so existing local launchers continue to work.
 | `/admin/api/storage` | GET | Owner-only sizes and catalog counts |
 | `/admin/api/about` | GET | Owner-only program name, compiled version, author, license, experimental stage and schema |
 
-Actual state-changing API requests still use the compatible `X-Pomexa-CSRF`
+Actual state-changing API requests still use the compatible `X-VachaCast-CSRF`
 header. About links to the embedded original MIT text; dependencies retain their
 licenses and the distribution audit in NOTICE remains open. The source has not
 been published.

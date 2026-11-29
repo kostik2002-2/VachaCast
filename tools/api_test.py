@@ -25,7 +25,7 @@ def main():
  now=json.loads(request('api/nowplaying')[2]);song=now['now_playing']['song'];art=song['art'];assert art.startswith('/')
  art_result=request(art.lstrip('/'));assert art_result[0]==200 and len(art_result[2])>100
  report['current_cover_bytes']=len(art_result[2]);report['current_artist']=song['artist'];report['current_title']=song['title']
- forbidden=['private/runtime.env','data/pomexa.sqlite3','.env','admin','api/settings','hls/%2e%2e/%2e%2e/private/runtime.env']
+ forbidden=['private/runtime.env','data/vachacast.sqlite3','.env','admin','api/settings','hls/%2e%2e/%2e%2e/private/runtime.env']
  for path in forbidden:
   try:r=request(path);raise AssertionError((path,r[0]))
   except urllib.error.HTTPError as e:assert e.code==404,(path,e.code)

@@ -13,12 +13,12 @@ def main():
    f=site/name;f.parent.mkdir(exist_ok=True,parents=True);f.write_text('AUDIT_SYNTHETIC_SENTINEL')
   password=secrets.token_hex(24)
   with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
-  env={**os.environ,'POMEXA_DATA':str(data),'POMEXA_SITE':str(site),'POMEXA_BIND':f'127.0.0.1:{port}','POMEXA_ICECAST':'127.0.0.1:1','POMEXA_SOURCE_PASSWORD':secrets.token_hex(24),'POMEXA_ADMIN_PASSWORD':password,'POMEXA_ADMIN_SECURE_COOKIE':'false','POMEXA_TRUSTED_PROXIES':''}
+  env={**os.environ,'VACHACAST_DATA':str(data),'VACHACAST_SITE':str(site),'VACHACAST_BIND':f'127.0.0.1:{port}','VACHACAST_ICECAST':'127.0.0.1:1','VACHACAST_SOURCE_PASSWORD':secrets.token_hex(24),'VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false','VACHACAST_TRUSTED_PROXIES':''}
   binary=str(a.binary.resolve());subprocess.run([binary,'check'],env=env,check=True,capture_output=True)
   # A verified Online Backup before modifying the disposable catalog.
   backup=root/'before.sqlite3';subprocess.run([binary,'backup',str(backup)],env=env,check=True,capture_output=True)
   with sqlite3.connect(backup) as db:assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
-  with sqlite3.connect(data/'pomexa.sqlite3') as db:
+  with sqlite3.connect(data/'vachacast.sqlite3') as db:
    db.executemany('INSERT INTO tracks(id,artist,title,album,art,duration,path,audio_hash,metadata_hash) VALUES(?,?,?,?,?,?,?,?,?)',[(f'{i:064x}',f'Band {i%1000}',f'Title {i}',f'Album {i%100}','/covers/fallback.svg',120.,f'library/{i:064x}.mp3',str(i),str(i)) for i in range(10000)])
    db.executemany('INSERT INTO plays(track_id,started,ended,status) VALUES(?,?,?,?)',[(f'{i:064x}',float(i*120),float((i+1)*120),'completed') for i in range(10000)])
    db.executemany('INSERT INTO queue(track_id) VALUES(?)',[(f'{i:064x}',) for i in range(10)])
@@ -60,12 +60,12 @@ def main():
     while any(not j.done() for j in jobs):
      start=time.perf_counter();assert req('/api/playback')[0]==200;latencies.append((time.perf_counter()-start)*1000);time.sleep(.005)
     results['auth_burst']={'api_playback':summary(latencies),'login_statuses':[j.result() for j in jobs]}
-   with sqlite3.connect(data/'pomexa.sqlite3') as db:
+   with sqlite3.connect(data/'vachacast.sqlite3') as db:
     results['query_plans']={'membership_by_track':db.execute('EXPLAIN QUERY PLAN SELECT playlist_id FROM playlist_tracks WHERE track_id=?',('0'*64,)).fetchall()}
     results['foreign_key_check_ok']=db.execute('PRAGMA foreign_key_check').fetchall()==[]
    # Restoring a backup is tested in a separate path, never over live data.
-   restored=root/'restored';restored.mkdir();(restored/'pomexa.sqlite3').write_bytes(backup.read_bytes())
-   subprocess.run([binary,'check'],env={**env,'POMEXA_DATA':str(restored)},check=True,capture_output=True)
+   restored=root/'restored';restored.mkdir();(restored/'vachacast.sqlite3').write_bytes(backup.read_bytes())
+   subprocess.run([binary,'check'],env={**env,'VACHACAST_DATA':str(restored)},check=True,capture_output=True)
    results['backup_restored_in_isolation']=True
   finally:
    proc.terminate();proc.wait(timeout=15);log.close()

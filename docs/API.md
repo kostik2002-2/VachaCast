@@ -16,7 +16,7 @@ Optional authenticated administration and upload routes are documented in
 | `/api/listeners` | Icecast connection measurement and explicit unknown HLS/total fields |
 | `/api/status` | `{schema_version:1, is_online, stream, error}` |
 | `/healthz` | HTTP 200 when source sends frames and HLS has a recent segment; otherwise 503 |
-| `/listen/pomexa/radio.mp3` | Streaming HTTP MP3 proxy to this installation's Icecast |
+| `/listen/vachacast/radio.mp3` | Streaming HTTP MP3 proxy to this installation's Icecast |
 | `/hls/live.m3u8` | Live HLS media playlist, timestamped Packed Audio MP3 segments |
 | `/covers/<id>.webp` | Generated optimized artwork |
 | `/api/station/pomexa/art/<id>.webp` | Compatible artwork route; numeric station `1` is also an alias |
@@ -34,10 +34,9 @@ offset. `song.id` is a content fingerprint, while a future row's `id` is the
 persisted queue reservation sequence; repeated songs can have distinct plays.
 
 `Song` contains `id`, `artist`, `title`, `album`, `art`, and `text`.
-Artwork is a relative `/api/station/pomexa/art/…` URL, backed by the separate
-cover directory; `/covers/…` remains available. This preserves the artwork path
-accepted by the Android TV parser. Its pinned origin still requires an isolated
-test build; route compatibility is not an actual-device acceptance test.
+Artwork uses a relative `/covers/…` URL. The former station-specific routes remain
+aliases to the same cover directory. Android TV acceptance on a real device has
+not been repeated for this release; route compatibility alone does not certify it.
 
 `now_playing` is null when no track is playing. Otherwise it contains `song`,
 `played_at`, source-frame `duration`, computed `elapsed`, `remaining`, and

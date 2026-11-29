@@ -10,7 +10,7 @@
 ## Включение
 
 По умолчанию `/admin` и его API возвращают 404. Создайте отдельный пароль
-командой `openssl rand -hex 24` и добавьте `POMEXA_ADMIN_PASSWORD=<полученное значение>`
+командой `openssl rand -hex 24` и добавьте `VACHACAST_ADMIN_PASSWORD=<полученное значение>`
 в закрытый `private/runtime.env`. В пароле требуется от 24 до 256 UTF-8 байт
 без управляющих символов. Значение не входит в код, архивы или Git.
 
@@ -19,7 +19,7 @@
 Эта разработка сама по себе не включает обновление VPS или компьютера владельца.
 Не обновляйте работающую станцию ради проверки этого кандидата.
 
-Для loopback HTTP через SSH используется `POMEXA_ADMIN_SECURE_COOKIE=false`.
+Для loopback HTTP через SSH используется `VACHACAST_ADMIN_SECURE_COOKIE=false`.
 При отдельно согласованном HTTPS-размещении требуется `true`. Простая установка
 этого флага не настраивает TLS и не открывает наружу доступ.
 
@@ -89,12 +89,12 @@ FLAC однократно преобразуется в MP3 320 CBR 44,1 кГц 
 | `/admin/assets/{name}` | GET | Только разрешённые встроенные CSS/JS-ресурсы |
 | `/admin/api/login` | POST JSON | `{password}` → `{csrf}` и cookie; 401/429 при отказе |
 | `/admin/api/session` | GET | Сессия → `{csrf,max_upload_bytes}`, иначе 401 |
-| `/admin/api/logout` | POST | Сессия + `X-Pomexa-CSRF`; успех 204 |
+| `/admin/api/logout` | POST | Сессия + `X-VachaCast-CSRF`; успех 204 |
 | `/admin/api/library?search=&page=0&playlist=all` | GET | Сессия → `{items,total,page,page_size:20,playlists,catalog_total,unassigned}` |
 | `/admin/api/uploads` | POST | Сессия + CSRF; тело `application/octet-stream`; 202 `{id,status}` |
 | `/admin/api/uploads/{id}` | GET | Сессия → задание `processing/completed/failed` |
 
-У загрузки можно передать `X-Pomexa-Metadata`: стандартный Base64 от UTF-8 JSON
+У загрузки можно передать `X-VachaCast-Metadata`: стандартный Base64 от UTF-8 JSON
 `{artist?,title?,album?}`. Содержимое заголовка не используется как файловый путь.
 Задание успеха включает `track`, отказа — понятное пользователю поле `error`.
 Файловые пути и команды FFmpeg в HTTP-ошибки не выдаются.
@@ -104,8 +104,8 @@ FLAC однократно преобразуется в MP3 320 CBR 44,1 кГц 
 ```sh
 cargo test --locked
 cargo clippy --locked -- -D warnings
-python3 tools/admin_integration_test.py --binary /path/to/pomexa-engine --icecast /path/to/icecast2
-python3 tools/admin_browser_test.py --binary /path/to/pomexa-engine --executable /path/to/chromium
+python3 tools/admin_integration_test.py --binary /path/to/vachacast-engine --icecast /path/to/icecast2
+python3 tools/admin_browser_test.py --binary /path/to/vachacast-engine --executable /path/to/chromium
 ```
 
 Оба сценария создают свои новые временные каталоги, случайные loopback-порты,

@@ -8,7 +8,7 @@
   const cover = track => /^\/covers\/[a-f0-9]{64}\.webp$/.test(track.art) ? track.art : '/covers/fallback.svg';
   const duration = value => { const s = Math.max(0, Math.ceil(value)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2,'0'); };
   function loginView() {
-    window.VachaCastShell.clearSession(); authenticated = false; resumeAudio = false; window.PomexaBroadcast.reset(); csrf = ''; $('header-session-actions').hidden = true; sequence++; clearTimeout(timer); pending?.abort(); snapshot = undefined;
+    window.VachaCastShell.clearSession(); authenticated = false; resumeAudio = false; window.VachaCastBroadcast.reset(); csrf = ''; $('header-session-actions').hidden = true; sequence++; clearTimeout(timer); pending?.abort(); snapshot = undefined;
     window.VachaCastAirMonitor.reset();
     $('air-boot').hidden = true; $('air-workspace').hidden = true; $('air-login').hidden = false;
     $('air-password').value = ''; $('air-password').focus();
@@ -60,7 +60,7 @@
       data.current_elapsed = snapshot.current_elapsed; data.current_remaining = snapshot.current_remaining;
     }
     snapshot = data; receivedAt = performance.now();
-    window.PomexaBroadcast.render(data.broadcast, data.is_online); syncAudio(data.broadcast);
+    window.VachaCastBroadcast.render(data.broadcast, data.is_online); syncAudio(data.broadcast);
     $('air-delivery-note').textContent=data.delivery?.mode==='hls'?'В списках — время серверного эфира. Плеер сайта настроен на HLS с задержкой 10 минут.':'В списках — время серверного эфира. Плеер сайта использует прямой MP3.';
     const current = data.current;
     $('air-current-title').textContent = current ? current.track.title : 'Сейчас ничего не играет';
@@ -85,7 +85,7 @@
     finally { clearTimeout(timeout); if (cycle === sequence) { if (authenticated) timer = setTimeout(refresh, document.hidden ? 10000 : 2000); } }
   }
   function workspace(session) {
-    window.VachaCastShell.setSession(session); authenticated = true; csrf = session.csrf; window.PomexaBroadcast.init(csrf); $('header-session-actions').hidden = false; $('air-boot').hidden = true; $('air-login').hidden = true; $('air-workspace').hidden = false;
+    window.VachaCastShell.setSession(session); authenticated = true; csrf = session.csrf; window.VachaCastBroadcast.init(csrf); $('header-session-actions').hidden = false; $('air-boot').hidden = true; $('air-login').hidden = true; $('air-workspace').hidden = false;
     window.VachaCastAirMonitor.init();
     void refresh();
   }
@@ -97,7 +97,7 @@
   });
   $('logout').addEventListener('click', async () => {
     $('logout').disabled = true;
-    try { await request('/admin/api/logout', {method:'POST',headers:{'x-pomexa-csrf':csrf}}); loginView(); }
+    try { await request('/admin/api/logout', {method:'POST',headers:{'x-vachacast-csrf':csrf}}); loginView(); }
     catch (error) { if (authenticated) { $('air-error').textContent = error.message; $('air-error').hidden = false; } }
     finally { $('logout').disabled = false; }
   });
@@ -105,7 +105,7 @@
   window.addEventListener('pagehide', () => { authenticated = false; clearTimeout(timer); pending?.abort(); window.VachaCastAirMonitor.reset(); });
   document.addEventListener('vachacast-session-restored',event=>workspace(event.detail));
   setInterval(tick, 250);
-  document.addEventListener('pomexa-auth-expired', loginView);
-  document.addEventListener('pomexa-broadcast-change', event => { syncAudio(event.detail); void refresh(); });
+  document.addEventListener('vachacast-auth-expired', loginView);
+  document.addEventListener('vachacast-broadcast-change', event => { syncAudio(event.detail); void refresh(); });
   window.VachaCastShell.getSession().then(workspace).catch(() => loginView());
 })();

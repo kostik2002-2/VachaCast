@@ -10,7 +10,7 @@
     if(!response.ok){const value=await response.json().catch(()=>({}));throw new Error(value.message||'Не удалось выполнить запрос. Повторите попытку.');}
     return response;
   }
-  const headers=()=>({'content-type':'application/json','x-pomexa-csrf':csrf});
+  const headers=()=>({'content-type':'application/json','x-vachacast-csrf':csrf});
   const bytes=value=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(value/1024/1024)+' МиБ';
   let listenerStatsBusy=false;
   async function listenerStatistics(){
@@ -37,7 +37,7 @@
     }catch(error){message('transition-status',error.message,true);}
   }
   function streamLinks(){
-    for(const [kind,path] of Object.entries({mp3:'/listen/pomexa/radio.mp3',hls:'/hls/live.m3u8'})){
+    for(const [kind,path] of Object.entries({mp3:'/listen/vachacast/radio.mp3',hls:'/hls/live.m3u8'})){
       const url=new URL(path,location.origin).href,link=$('stream-'+kind+'-link');link.href=url;link.textContent=url;
     }
     $('stream-links-scope').textContent=['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'Адрес 127.0.0.1 доступен только на этом компьютере. Для агрегаторов понадобится публичный адрес станции.':'Ссылки используют текущий адрес админки. Для агрегаторов он должен быть доступен из интернета.';

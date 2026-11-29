@@ -8,9 +8,9 @@ def main():
  with tempfile.TemporaryDirectory(dir=ROOT/'private',prefix='gallery-api-') as d:
   root=Path(d)
   with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
-  env={**os.environ,'POMEXA_DATA':str(root/'data'),'POMEXA_SITE':str(root/'site'),'POMEXA_BIND':f'127.0.0.1:{port}','POMEXA_ICECAST':'127.0.0.1:1','POMEXA_SOURCE_PASSWORD':secrets.token_hex(20)}
+  env={**os.environ,'VACHACAST_DATA':str(root/'data'),'VACHACAST_SITE':str(root/'site'),'VACHACAST_BIND':f'127.0.0.1:{port}','VACHACAST_ICECAST':'127.0.0.1:1','VACHACAST_SOURCE_PASSWORD':secrets.token_hex(20)}
   subprocess.run([str(a.binary.resolve()),'check'],env=env,check=True,capture_output=True)
-  dbpath=root/'data/pomexa.sqlite3'
+  dbpath=root/'data/vachacast.sqlite3'
   with sqlite3.connect(dbpath) as db:
    for n in range(30):
     ident=f'{n:064x}'

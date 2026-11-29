@@ -1,4 +1,5 @@
 mod admin;
+mod compat;
 mod db;
 mod delivery;
 mod hls;
@@ -53,21 +54,21 @@ struct Config {
 }
 impl Config {
     fn load() -> Result<Self> {
-        let root = PathBuf::from(std::env::var("POMEXA_DATA").unwrap_or("data".into()));
-        let bind = std::env::var("POMEXA_BIND").unwrap_or("127.0.0.1:18880".into());
+        let root = PathBuf::from(crate::compat::env("DATA").unwrap_or("data".into()));
+        let bind = crate::compat::env("BIND").unwrap_or("127.0.0.1:18880".into());
         ensure!(
             bind.starts_with("127.0.0.1:") || bind.starts_with("0.0.0.0:"),
             "Bind must use IPv4; public container bind needs loopback Docker publication"
         );
-        let icecast = std::env::var("POMEXA_ICECAST").unwrap_or("127.0.0.1:18881".into());
+        let icecast = crate::compat::env("ICECAST").unwrap_or("127.0.0.1:18881".into());
         ensure!(
             icecast
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b".:-_".contains(&b)),
             "Invalid Icecast address"
         );
-        let source_password = std::env::var("POMEXA_SOURCE_PASSWORD").unwrap_or_default();
-        let hls_segments = std::env::var("POMEXA_HLS_SEGMENTS")
+        let source_password = crate::compat::env("SOURCE_PASSWORD").unwrap_or_default();
+        let hls_segments = crate::compat::env("HLS_SEGMENTS")
             .unwrap_or("120".into())
             .parse()?;
         ensure!(
@@ -76,12 +77,12 @@ impl Config {
         );
         Ok(Self {
             root,
-            site: PathBuf::from(std::env::var("POMEXA_SITE").unwrap_or("site".into())),
+            site: PathBuf::from(crate::compat::env("SITE").unwrap_or("site".into())),
             bind,
             icecast,
             source_password,
             hls_segments,
-            trusted_proxies: std::env::var("POMEXA_TRUSTED_PROXIES")
+            trusted_proxies: crate::compat::env("TRUSTED_PROXIES")
                 .unwrap_or_default()
                 .split(',')
                 .filter(|s| !s.trim().is_empty())
@@ -272,7 +273,7 @@ impl Output {
 }
 
 fn song(t: &Track) -> Value {
-    let art = t.art.replacen("/covers/", "/api/station/pomexa/art/", 1);
+    let art = t.art.clone();
     json!({"id":t.id,"artist":t.artist,"title":t.title,"album":t.album,"art":art,"text":format!("{} — {}",t.artist,t.title)})
 }
 fn snapshot(app: &App) -> Result<Value> {
@@ -299,7 +300,7 @@ fn snapshot(app: &App) -> Result<Value> {
         .unwrap_or(at);
     let upcoming:Vec<_>=queue.iter().filter_map(|(seq,id)|tracks.iter().find(|t|&t.id==id).map(|t|{let entry=json!({"id":seq,"song":song(t),"played_at":predicted,"duration":t.duration,"playlist":"Music","estimated":true});predicted+=t.duration;entry})).take(10).collect();
     Ok(
-        json!({"schema_version":1,"station":{"name":identity.name,"description":identity.description,"timezone":"Europe/Moscow"},"server_time":at,"is_online":online,"broadcast":broadcast,"now_playing":current,"playing_next":upcoming.first(),"song_history":past,"upcoming":upcoming,"listeners":{"current":live.connections,"measurement":"icecast_connections","hls_connections":null,"total_all_transports":null},"stream":{"mp3":"/listen/pomexa/radio.mp3","hls":"/hls/live.m3u8","mode":if live.rendered {"pcm_crossfade_mp3"}else{"mp3_frame_copy"},"transition_seconds":live.active_transition,"transition_requested":app.db.transition_settings()?.seconds,"hls_window_seconds":app.config.hls_segments as f64*230.*1152./44100.,"hls_fresh":at-live.last_segment<15.},"error":live.error}),
+        json!({"schema_version":1,"station":{"name":identity.name,"description":identity.description,"timezone":"Europe/Moscow"},"server_time":at,"is_online":online,"broadcast":broadcast,"now_playing":current,"playing_next":upcoming.first(),"song_history":past,"upcoming":upcoming,"listeners":{"current":live.connections,"measurement":"icecast_connections","hls_connections":null,"total_all_transports":null},"stream":{"mp3":"/listen/vachacast/radio.mp3","hls":"/hls/live.m3u8","mode":if live.rendered {"pcm_crossfade_mp3"}else{"mp3_frame_copy"},"transition_seconds":live.active_transition,"transition_requested":app.db.transition_settings()?.seconds,"hls_window_seconds":app.config.hls_segments as f64*230.*1152./44100.,"hls_fresh":at-live.last_segment<15.},"error":live.error}),
     )
 }
 fn api_json(result: Result<Value>) -> Response {
@@ -368,7 +369,7 @@ async fn source(config: &Config) -> Result<TcpStream> {
     let auth = base64::engine::general_purpose::STANDARD
         .encode(format!("source:{}", config.source_password));
     let header = format!(
-        "PUT /radio.mp3 HTTP/1.0\r\nHost: {}\r\nAuthorization: Basic {auth}\r\nContent-Type: audio/mpeg\r\nIce-Name: Pomexa Engine Test\r\nIce-Public: 0\r\n\r\n",
+        "PUT /radio.mp3 HTTP/1.0\r\nHost: {}\r\nAuthorization: Basic {auth}\r\nContent-Type: audio/mpeg\r\nIce-Name: VachaCast\r\nIce-Public: 0\r\n\r\n",
         config.icecast
     );
     socket.write_all(header.as_bytes()).await?;
@@ -602,7 +603,7 @@ async fn main() -> Result<()> {
             let p = PathBuf::from(
                 std::env::args()
                     .nth(2)
-                    .context("Usage: pomexa-engine import FILE")?,
+                    .context("Usage: vachacast-engine import FILE")?,
             );
             let t = import::import(&db, &p)?;
             println!("{}", serde_json::to_string(&t)?);
@@ -649,6 +650,7 @@ async fn main() -> Result<()> {
     let router = Router::new()
         .merge(admin::routes())
         .route("/api/nowplaying", get(nowplaying))
+        .route("/api/nowplaying/vachacast", get(nowplaying))
         .route("/api/nowplaying/pomexa", get(nowplaying))
         .route("/api/history", get(history))
         .route("/api/upcoming", get(upcoming))
@@ -658,9 +660,14 @@ async fn main() -> Result<()> {
         .route("/api/playback", get(delivery::public))
         .route("/api/playback/gallery", get(delivery::gallery))
         .route("/healthz", get(health))
+        .route("/listen/vachacast/radio.mp3", get(stream))
         .route("/listen/pomexa/radio.mp3", get(stream))
         .nest_service("/hls", ServeDir::new(config.root.join("hls")))
         .nest_service("/covers", ServeDir::new(config.root.join("covers")))
+        .nest_service(
+            "/api/station/vachacast/art",
+            ServeDir::new(config.root.join("covers")),
+        )
         .nest_service(
             "/api/station/pomexa/art",
             ServeDir::new(config.root.join("covers")),

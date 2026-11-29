@@ -6,7 +6,7 @@
   let mode='mp3',enabled=false,hls=null,cycle=0,timer=0,request=null,native=false,aligned=false,resume=false,resetting=false;
   try{if(localStorage.getItem(storageKey)==='hls')mode='hls';}catch{}
   function message(text){note.textContent=text;}
-  function expired(){window.dispatchEvent(new Event('pomexa-auth-expired'));}
+  function expired(){window.dispatchEvent(new Event('vachacast-auth-expired'));}
   function teardown(){
     cycle++;clearTimeout(timer);request?.abort();request=null;
     hls?.destroy();hls=null;native=false;aligned=false;resume=false;

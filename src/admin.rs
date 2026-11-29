@@ -31,7 +31,7 @@ use std::{
 use tokio::{io::AsyncWriteExt, sync::Semaphore};
 
 const MAX_UPLOAD: u64 = 128 * 1024 * 1024;
-const COOKIE: &str = "pomexa_admin";
+const COOKIE: &str = "vachacast_admin";
 const SESSION_LIFETIME: Duration = Duration::from_secs(8 * 3600);
 
 struct Session {
@@ -71,8 +71,8 @@ fn equal_hash(a: &[u8; 32], b: &[u8; 32]) -> bool {
 impl Admin {
     pub fn from_env(db: &crate::db::Db) -> Result<Self> {
         let mut admin = Self::new(
-            std::env::var("POMEXA_ADMIN_PASSWORD").ok(),
-            std::env::var("POMEXA_ADMIN_SECURE_COOKIE").as_deref() == Ok("true"),
+            crate::compat::env("ADMIN_PASSWORD").ok(),
+            crate::compat::env("ADMIN_SECURE_COOKIE").as_deref() == Ok("true"),
         )?;
         if admin.enabled
             && let Some(saved) = db.admin_password()?
@@ -120,7 +120,7 @@ impl Admin {
     fn mutation_allowed(&self, headers: &HeaderMap) -> bool {
         same_origin(headers)
             && self.csrf(headers).is_some_and(|csrf| {
-                headers.get("x-pomexa-csrf").and_then(|v| v.to_str().ok()) == Some(&csrf)
+                crate::compat::header(headers, "csrf").and_then(|v| v.to_str().ok()) == Some(&csrf)
             })
     }
     fn set_job(&self, job: Job) {
@@ -148,7 +148,15 @@ fn cookie_token(headers: &HeaderMap) -> Option<&str> {
         .to_str()
         .ok()?
         .split(';')
-        .find_map(|part| part.trim().strip_prefix("pomexa_admin="))
+        .find_map(|part| part.trim().strip_prefix("vachacast_admin="))
+        .or_else(|| {
+            headers
+                .get(header::COOKIE)?
+                .to_str()
+                .ok()?
+                .split(';')
+                .find_map(|part| part.trim().strip_prefix("pomexa_admin="))
+        })
         .filter(|token| token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 fn same_origin(headers: &HeaderMap) -> bool {
@@ -501,7 +509,7 @@ async fn upload(State(app): State<App>, request: Request) -> Response {
             "Максимальный размер файла — 128 МиБ",
         );
     }
-    let metadata = match request.headers().get("x-pomexa-metadata") {
+    let metadata = match crate::compat::header(request.headers(), "metadata") {
         None => import::Metadata::default(),
         Some(value) => {
             let parsed = value
@@ -522,7 +530,7 @@ async fn upload(State(app): State<App>, request: Request) -> Response {
             }
         }
     };
-    let source_filename = match request.headers().get("x-pomexa-filename") {
+    let source_filename = match crate::compat::header(request.headers(), "filename") {
         None => None,
         Some(value) => {
             let parsed = value
@@ -697,7 +705,7 @@ mod tests {
             },
         );
         assert!(!admin.mutation_allowed(&headers));
-        headers.insert("x-pomexa-csrf", HeaderValue::from_static("owner-csrf"));
+        headers.insert("x-vachacast-csrf", HeaderValue::from_static("owner-csrf"));
         assert!(admin.mutation_allowed(&headers));
         headers.insert(header::HOST, HeaderValue::from_static("127.0.0.1:19880"));
         headers.insert(

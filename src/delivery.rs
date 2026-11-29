@@ -57,7 +57,7 @@ pub fn snapshot(app: &App) -> Result<serde_json::Value> {
     let ready = settings.delay_seconds() == 0
         || seconds >= db::HLS_DELAY_SECONDS as f64 + 230. * 1152. / 44100.;
     Ok(
-        json!({"settings":settings,"delay_seconds":settings.delay_seconds(),"mp3":"/listen/pomexa/radio.mp3","hls":"/hls/live.m3u8","published_hls_seconds":seconds,"ready":ready}),
+        json!({"settings":settings,"delay_seconds":settings.delay_seconds(),"mp3":"/listen/vachacast/radio.mp3","hls":"/hls/live.m3u8","published_hls_seconds":seconds,"ready":ready}),
     )
 }
 pub async fn public(State(app): State<App>) -> Response {

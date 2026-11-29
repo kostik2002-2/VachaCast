@@ -1,10 +1,10 @@
 # Backup, restore and migration
 
-SQLite runs in WAL mode. Never copy a live `pomexa.sqlite3` alone and ignore its
+SQLite runs in WAL mode. New installations use `vachacast.sqlite3`; upgraded installations may retain `pomexa.sqlite3`. Do not rename an existing database or separate it from its WAL files. See [NAMING.md](NAMING.md). Never copy a live `vachacast.sqlite3` alone and ignore its
 WAL. Use the implemented Online Backup API:
 
 ```sh
-docker compose -p vachacast -f /opt/vachacast/compose.json exec -T engine pomexa-engine backup /data/backup-YYYYMMDD.sqlite3
+docker compose -p vachacast -f /opt/vachacast/compose.json exec -T engine vachacast-engine backup /data/backup-YYYYMMDD.sqlite3
 ```
 
 The destination must not exist. The CLI checks the resulting database with
@@ -26,7 +26,7 @@ Restore only into a new isolated directory and a new Compose project:
 3. Copy the audio, artwork, configuration and verified database into the new
    data root. Do not copy HLS fragments; they are temporary runtime state.
 4. Set UID/GID 10001 ownership for writable data and restrict secret permissions.
-5. Configure unused ports, run `pomexa-engine check`, start the test station,
+5. Configure unused ports, run `vachacast-engine check`, start the test station,
    inspect current track/queue and test real MP3/HLS playback.
 6. Test rollback and only then plan any separately authorized public switch.
 

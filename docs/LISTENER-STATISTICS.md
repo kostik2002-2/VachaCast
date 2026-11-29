@@ -8,7 +8,7 @@ returning to the tab. Failed requests preserve prior values and show an error.
 The collection start date is displayed; no earlier history is invented.
 
 Only nonempty bodies of successful GET 200/206 audio responses count:
-`/listen/pomexa/radio.mp3` and `/hls/*.mp3`. A playlist poll, page view, HEAD,
+`/listen/vachacast/radio.mp3` and `/hls/*.mp3`. A playlist poll, page view, HEAD,
 missing segment or failed upstream does not count. MP3 and HLS use the same
 identity: SHA-256 of a persistent random 32-byte salt, normalized client IP and
 up to 512 bytes of User-Agent. Raw IPs/User-Agents are never stored. Repeated
@@ -34,7 +34,7 @@ session protection. An owner listening through the public site counts normally.
 No public listener identity or historical statistics endpoint is exposed.
 
 Forwarded headers are **ignored by default**. When installing behind a reverse
-proxy, set `POMEXA_TRUSTED_PROXIES` to a comma-separated list of explicit proxy IP
+proxy, set `VACHACAST_TRUSTED_PROXIES` to a comma-separated list of explicit proxy IP
 addresses. The proxy must overwrite/sanitize X-Forwarded-For. The engine walks
 that header from the trusted direct peer, right to left, stopping at the first
 untrusted hop; malformed chains fall back to the peer IP. Never trust arbitrary
@@ -50,7 +50,7 @@ audio encoding or scheduler setting is required.
 
 Validation: Rust tests cover calendar/year/week boundaries, midnight,
 deduplication, backup/restart, retention and proxy trust. Run the disposable HTTP
-check with `python tools/listener_statistics_test.py --binary /path/to/pomexa-engine`.
+check with `python tools/listener_statistics_test.py --binary /path/to/vachacast-engine`.
 It uses generated synthetic audio and random loopback ports, and checks real
 MP3/HLS GET/Range, excluded requests, owner-only API/monitor, unchanged audio bytes,
 schema migration, restart and backup. It never contacts an existing station.

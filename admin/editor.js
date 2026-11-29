@@ -42,7 +42,7 @@
   $('metadata-form').addEventListener('submit', event => {
     event.preventDefault();
     void action(async () => {
-      const value = await request(base, {method: 'POST', headers: {'content-type': 'application/json', 'x-pomexa-csrf': csrf},
+      const value = await request(base, {method: 'POST', headers: {'content-type': 'application/json', 'x-vachacast-csrf': csrf},
         body: JSON.stringify({revision, artist: $('edit-artist').value, title: $('edit-title').value, album: $('edit-album').value})});
       apply(value); $('metadata-status').textContent = 'Данные сохранены.';
     }, 'metadata-status');
@@ -54,7 +54,7 @@
     }
     await action(async () => {
       $('cover-status').textContent = 'Загружаем и обрезаем обложку…';
-      const value = await request(base + '/cover', {method: 'POST', headers: {'content-type': 'application/octet-stream', 'x-pomexa-csrf': csrf, 'x-pomexa-revision': revision}, body: file});
+      const value = await request(base + '/cover', {method: 'POST', headers: {'content-type': 'application/octet-stream', 'x-vachacast-csrf': csrf, 'x-vachacast-revision': revision}, body: file});
       apply(value, false); $('cover-status').textContent = 'Обложка сохранена.';
     }, 'cover-status');
   }
@@ -94,7 +94,7 @@
   });
   $('remove-cover').addEventListener('click', () => {
     void action(async () => {
-      const value = await request(base + '/cover/remove', {method: 'POST', headers: {'content-type': 'application/json', 'x-pomexa-csrf': csrf}, body: JSON.stringify({revision})});
+      const value = await request(base + '/cover/remove', {method: 'POST', headers: {'content-type': 'application/json', 'x-vachacast-csrf': csrf}, body: JSON.stringify({revision})});
       apply(value, false); $('cover-status').textContent = 'Обложка убрана.';
     }, 'cover-status');
   });

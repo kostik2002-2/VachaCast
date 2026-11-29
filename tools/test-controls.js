@@ -7,7 +7,7 @@
   const compact=matchMedia('(max-width:600px)');
   function placePanel(){panel.style.top=compact.matches?'8px':'';panel.style.bottom=compact.matches?'auto':'8px';}
   compact.addEventListener('change',placePanel);placePanel();
-  panel.innerHTML='<label>Тест Pomexa <select id="engine-mode"><option value="direct">Прямой MP3</option><option value="hls">HLS с задержкой</option></select></label> <span id="engine-buffer">Буфер: —</span>';
+  panel.innerHTML='<label>Тест VachaCast <select id="engine-mode"><option value="direct">Прямой MP3</option><option value="hls">HLS с задержкой</option></select></label> <span id="engine-buffer">Буфер: —</span>';
   document.body.append(panel);
   let hls=null, reserve=null;
   window.PomexaTest={mode:'direct',bufferAhead:0,events:[]};
@@ -28,7 +28,7 @@
         hls.on(Hls.Events.MANIFEST_PARSED,()=>audio.play().catch(()=>{}));
       }else if(audio.canPlayType('application/vnd.apple.mpegurl')){audio.src='/hls/live.m3u8';await audio.play();}
       else{document.querySelector('#engine-buffer').textContent='HLS не поддерживается';return;}
-    }else{audio.src='/listen/pomexa/radio.mp3';await audio.play();}
+    }else{audio.src='/listen/vachacast/radio.mp3';await audio.play();}
     void window.RadioPomexaRefresh?.();
   });
   setInterval(()=>{

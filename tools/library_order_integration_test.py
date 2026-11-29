@@ -37,15 +37,15 @@ def main():
         password = secrets.token_hex(24)
         port = free_port()
         base = f'http://127.0.0.1:{port}'
-        env = {**os.environ, 'POMEXA_DATA': str(lab / 'data'),
-               'POMEXA_SITE': str(lab / 'site'), 'POMEXA_BIND': f'127.0.0.1:{port}',
-               'POMEXA_ICECAST': '127.0.0.1:1', 'POMEXA_SOURCE_PASSWORD': secrets.token_hex(24),
-               'POMEXA_ADMIN_PASSWORD': password, 'POMEXA_ADMIN_SECURE_COOKIE': 'false'}
+        env = {**os.environ, 'VACHACAST_DATA': str(lab / 'data'),
+               'VACHACAST_SITE': str(lab / 'site'), 'VACHACAST_BIND': f'127.0.0.1:{port}',
+               'VACHACAST_ICECAST': '127.0.0.1:1', 'VACHACAST_SOURCE_PASSWORD': secrets.token_hex(24),
+               'VACHACAST_ADMIN_PASSWORD': password, 'VACHACAST_ADMIN_SECURE_COOKIE': 'false'}
         subprocess.run([str(binary), 'check'], env=env, check=True, capture_output=True)
         # Reverse IDs versus alphabetical names: an ID sort or per-page sort fails.
         artists = [f'Artist {i:03}' for i in range(70)] + [f'Группа {i:03}' for i in range(50)]
         rows = []
-        with sqlite3.connect(lab / 'data/pomexa.sqlite3') as db:
+        with sqlite3.connect(lab / 'data/vachacast.sqlite3') as db:
             db.execute("INSERT INTO playlists(id,name,name_key) VALUES('sort-test','Sort test','sort test')")
             db.execute("UPDATE playlists SET name='Основной плейлист',name_key='основной плейлист' WHERE id='main'")
             for index, artist in enumerate(artists):
@@ -99,7 +99,7 @@ def main():
                         assert [row['id'] for row in found] == [row['id'] for row in expected], (playlist, search)
                         assert len({row['id'] for row in found}) == len(expected)
                         checks.append({'playlist': playlist, 'search': bool(search), 'tracks': len(found)})
-                with sqlite3.connect(lab / 'data/pomexa.sqlite3') as db:
+                with sqlite3.connect(lab / 'data/vachacast.sqlite3') as db:
                     assert db.execute('SELECT * FROM tracks ORDER BY id').fetchall() == snapshot
                     assert db.execute('PRAGMA user_version').fetchone()[0] == 10
                 report = {'passed': True, 'fixture_tracks': len(rows), 'global_pages': 6,

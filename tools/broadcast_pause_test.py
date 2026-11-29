@@ -9,13 +9,13 @@ def main():
  (ROOT/'private').mkdir(exist_ok=True);report={'passed':False,'checks':[]};processes=[]
  with tempfile.TemporaryDirectory(dir=ROOT/'private',prefix='pause-test-') as d:
   lab=Path(d);data=lab/'data';password=secrets.token_hex(24);source_password=secrets.token_hex(24);http_port,ice_port=port(),port();base=f'http://127.0.0.1:{http_port}'
-  env={**os.environ,'POMEXA_DATA':str(data),'POMEXA_SITE':str(lab/'site'),'POMEXA_BIND':f'127.0.0.1:{http_port}','POMEXA_ICECAST':f'127.0.0.1:{ice_port}','POMEXA_SOURCE_PASSWORD':source_password,'POMEXA_ADMIN_PASSWORD':password,'POMEXA_ADMIN_SECURE_COOKIE':'false','RUST_LOG':'info'}
+  env={**os.environ,'VACHACAST_DATA':str(data),'VACHACAST_SITE':str(lab/'site'),'VACHACAST_BIND':f'127.0.0.1:{http_port}','VACHACAST_ICECAST':f'127.0.0.1:{ice_port}','VACHACAST_SOURCE_PASSWORD':source_password,'VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false','RUST_LOG':'info'}
   (lab/'site').mkdir();(lab/'site/index.html').write_text('<title>Test player</title>Own isolated player')
   originals=[]
   for i,duration in enumerate([90,95,1]):
    p=lab/f'{i}.mp3';subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i',f'sine=frequency={220+137*i}:duration={duration}','-ar','44100','-ac','2','-c:a','libmp3lame','-b:a','320k','-metadata',f'artist=Pause test {i}','-metadata',f'title=Pause synthetic {i}',str(p)],check=True,capture_output=True)
    subprocess.run([str(a.binary.resolve()),'import',str(p)],env=env,check=True,capture_output=True);originals.append(p)
-  with sqlite3.connect(data/'pomexa.sqlite3') as c:
+  with sqlite3.connect(data/'vachacast.sqlite3') as c:
    ids=[c.execute('SELECT track_id FROM track_sources WHERE filename=?',(p.name,)).fetchone()[0] for p in originals]
    c.executemany('INSERT INTO playlist_tracks VALUES(?,?)',[('main',i) for i in ids[:2]])
   resources=a.icecast.resolve().parent.parent/'share/icecast2';cfg=lab/'icecast.xml'
@@ -23,7 +23,7 @@ def main():
   log=(lab/'ice.log').open('wb');processes.append(subprocess.Popen([str(a.icecast.resolve()),'-c',str(cfg)],stdout=log,stderr=log))
   jar=http.cookiejar.CookieJar();client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar));csrf=''
   def request(path,body=None,status=200,headers=None,anonymous=False):
-   h={'content-type':'application/json','x-pomexa-csrf':csrf};h.update(headers or {})
+   h={'content-type':'application/json','x-vachacast-csrf':csrf};h.update(headers or {})
    req=urllib.request.Request(base+path,None if body is None else json.dumps(body).encode(),h)
    try:r=(urllib.request if anonymous else client).urlopen(req,timeout=5) if anonymous else client.open(req,timeout=5)
    except urllib.error.HTTPError as e:r=e
@@ -44,7 +44,7 @@ def main():
   def control(paused):
    old=request('/admin/api/broadcast')['broadcast'];return request('/admin/api/broadcast',{'paused':paused,'revision':old['revision']})['broadcast']
   def sql(text):
-   with sqlite3.connect(data/'pomexa.sqlite3') as c:return c.execute(text).fetchall()
+   with sqlite3.connect(data/'vachacast.sqlite3') as c:return c.execute(text).fetchall()
   captures=[]
   def collect():
    files=sorted((data/'hls').glob('*.mp3'),key=lambda p:int(p.stem.split('-')[-1]));
@@ -52,7 +52,7 @@ def main():
   try:
    engine=start();request('/admin/api/broadcast',status=401,anonymous=True)
    csrf=request('/admin/api/login',{'password':password})['csrf'];original=request('/admin/api/broadcast')['broadcast'];assert original=={'paused':False,'revision':0}
-   request('/admin/api/broadcast',{'paused':True,'revision':0},403,{'x-pomexa-csrf':''});request('/admin/api/broadcast',{'paused':True,'revision':0},403,{'Origin':'https://evil.invalid'})
+   request('/admin/api/broadcast',{'paused':True,'revision':0},403,{'x-vachacast-csrf':''});request('/admin/api/broadcast',{'paused':True,'revision':0},403,{'Origin':'https://evil.invalid'})
    wait(lambda:request('/admin/api/air')['current']);time.sleep(7)
    first=request('/admin/api/air')['current'];control(True);paused=request('/admin/api/air');frozen=paused['current_elapsed'];before=sql('SELECT * FROM queue ORDER BY seq');plays=sql('SELECT count(*) FROM plays')[0][0];segments=len(list((data/'hls').glob('*.mp3')))
    assert paused['broadcast']['paused'];assert request('/healthz')['healthy']

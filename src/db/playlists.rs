@@ -259,7 +259,8 @@ mod tests {
     }
     #[test]
     fn new_imports_stay_unassigned_and_membership_is_atomic_and_persistent() {
-        let root = std::env::temp_dir().join(format!("pomexa-playlists-{}", rand::random::<u64>()));
+        let root =
+            std::env::temp_dir().join(format!("vachacast-playlists-{}", rand::random::<u64>()));
         let db = Db::open(&root).unwrap();
         let (playlists, total, unassigned) = db.playlists().unwrap();
         assert_eq!(playlists.len(), 1);
@@ -322,8 +323,10 @@ mod tests {
     }
     #[test]
     fn migration_assigns_existing_tracks_only_once_and_preserves_the_queue() {
-        let root =
-            std::env::temp_dir().join(format!("pomexa-playlist-migrate-{}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!(
+            "vachacast-playlist-migrate-{}",
+            rand::random::<u64>()
+        ));
         let db = Db::open(&root).unwrap();
         let a = track(1);
         db.add(&a, &a.id, &track_metadata_hash(&a)).unwrap();

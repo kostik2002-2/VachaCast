@@ -130,7 +130,8 @@ fn client_ip(peer: IpAddr, headers: &HeaderMap, trusted: &[IpAddr]) -> IpAddr {
 }
 fn audio_request(method: &Method, path: &str) -> bool {
     method == Method::GET
-        && (path == "/listen/pomexa/radio.mp3"
+        && (path == "/listen/vachacast/radio.mp3"
+            || path == "/listen/pomexa/radio.mp3"
             || path
                 .strip_prefix("/hls/")
                 .is_some_and(|p| !p.contains('/') && p.ends_with(".mp3")))

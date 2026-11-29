@@ -1,9 +1,10 @@
 # Build only runtime packaging on the radio VPS; Rust binary is built elsewhere.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 RUN apt-get update && apt-get install -y --no-install-recommends icecast2 ffmpeg ca-certificates curl tini && rm -rf /var/lib/apt/lists/*
-COPY artifacts/pomexa-engine /usr/local/bin/pomexa-engine
-COPY LICENSE NOTICE admin/vendor/bootstrap.LICENSE admin/vendor/bootstrap-icons.LICENSE admin/vendor/hls.LICENSE /usr/share/doc/pomexa-engine/
-RUN chmod 755 /usr/local/bin/pomexa-engine
+COPY artifacts/vachacast-engine /usr/local/bin/vachacast-engine
+COPY LICENSE NOTICE admin/vendor/bootstrap.LICENSE admin/vendor/bootstrap-icons.LICENSE admin/vendor/hls.LICENSE /usr/share/doc/vachacast-engine/
+RUN chmod 755 /usr/local/bin/vachacast-engine \
+    && ln -s vachacast-engine /usr/local/bin/pomexa-engine
 USER 10001:10001
 ENTRYPOINT ["/usr/bin/tini","--"]
-CMD ["pomexa-engine","serve"]
+CMD ["vachacast-engine","serve"]

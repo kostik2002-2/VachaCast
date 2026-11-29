@@ -6,7 +6,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--binary",type=Path,required=True)
     p.add_argument("--licenses",type=Path,required=True)
-    p.add_argument("--output",type=Path,default=ROOT/"artifacts/VachaCast-0.5.0-linux-x86_64.tar.gz")
+    p.add_argument("--output",type=Path,default=ROOT/"artifacts/VachaCast-0.5.1-linux-x86_64.tar.gz")
     args=p.parse_args()
     data=args.binary.read_bytes()
     if data[:5]!=b"\x7fELF\x02" or data[18:20]!=b"\x3e\x00":p.error("Expected Linux x86-64 ELF")
@@ -15,14 +15,15 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vachacast-release-") as folder:
         out=Path(folder)
         files=["LICENSE","NOTICE","Dockerfile.runtime","docs/MANUAL-INSTALL.md",
+               "docs/NAMING.md","docs/BACKUP.md","docs/RELEASE-0.5.1.md",
                "installer/remote_agent.py","installer/site_support.py","installer/setup_helpers.py",
                "tools/configure_server.py"]
         for name in files:
-            target=out/("MANUAL-INSTALL.md" if name=="docs/MANUAL-INSTALL.md" else name)
+            target=out/(Path(name).name if name.startswith("docs/") else name)
             target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(ROOT/name,target)
         (out/"Dockerfile.runtime").write_text((ROOT/"Dockerfile.runtime").read_text(encoding="utf-8")+
-            "\nCOPY licenses/ /usr/share/doc/pomexa-engine/dependencies/\n",encoding="utf-8")
+            "\nCOPY licenses/ /usr/share/doc/vachacast-engine/dependencies/\n",encoding="utf-8")
         shutil.copytree(args.licenses,out/"licenses")
         shutil.copytree(ROOT/"installer/starter-site",out/"starter-site",
                         ignore=shutil.ignore_patterns("__pycache__","*.pyc"))
@@ -35,8 +36,8 @@ def main():
         for name in ("bootstrap.LICENSE","bootstrap-icons.LICENSE","hls.LICENSE"):
             shutil.copy2(ROOT/"admin/vendor"/name,out/"admin/vendor"/name)
         (out/"artifacts").mkdir()
-        shutil.copy2(args.binary,out/"artifacts/pomexa-engine")
-        manifest={"engine_version":"0.5.0","target":"x86_64-linux-musl",
+        shutil.copy2(args.binary,out/"artifacts/vachacast-engine")
+        manifest={"engine_version":"0.5.1","target":"x86_64-linux-musl",
                   "engine_sha256":hashlib.sha256(data).hexdigest(),"license_packages":len(inventory),
                   "files":{p.relative_to(out).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
                            for p in sorted(out.rglob("*")) if p.is_file()}}
@@ -47,7 +48,7 @@ def main():
                 if not path.is_file():continue
                 info=tar.gettarinfo(str(path),path.relative_to(out).as_posix())
                 info.uid=info.gid=0;info.uname=info.gname="root"
-                info.mode=0o755 if info.name=="artifacts/pomexa-engine" else 0o644
+                info.mode=0o755 if info.name=="artifacts/vachacast-engine" else 0o644
                 with path.open("rb") as source:tar.addfile(info,source)
     print(json.dumps({"archive":args.output.name,"bytes":args.output.stat().st_size,
                       "sha256":hashlib.sha256(args.output.read_bytes()).hexdigest(),

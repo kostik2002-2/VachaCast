@@ -192,8 +192,8 @@ async fn storage(State(app): State<App>, headers: HeaderMap) -> Response {
         let library=directory_bytes(&db.root.join("library"))?;
         let covers=directory_bytes(&db.root.join("covers"))?;
         let trash=directory_bytes(&db.root.join("trash"))?;
-        let database=std::fs::metadata(db.root.join("pomexa.sqlite3"))?.len();
-        let wal=std::fs::metadata(db.root.join("pomexa.sqlite3-wal")).map(|m|m.len()).unwrap_or(0);
+        let database=std::fs::metadata(&db.database_path)?.len();
+        let wal=std::fs::metadata(db.database_path.with_extension("sqlite3-wal")).map(|m|m.len()).unwrap_or(0);
         let stats=db.media_stats()?;
         Ok(json!({"library_bytes":library,"covers_bytes":covers,"trash_bytes":trash,"database_bytes":database+wal,"media":stats}))
     }).await;

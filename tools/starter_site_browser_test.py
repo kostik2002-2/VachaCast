@@ -21,8 +21,8 @@ def main():
                                      now_playing=dict(song=song))).encode();kind="application/json"
             elif path=="/api/playback":
                 body=json.dumps(dict(settings=dict(mode=mode,revision=1),delay_seconds=600 if mode=="hls" else 0,
-                    ready=True,published_hls_seconds=700,mp3="/listen/pomexa/radio.mp3",hls="/hls/live.m3u8")).encode();kind="application/json"
-            elif path=="/listen/pomexa/radio.mp3":body=(args.fixtures/"tone.mp3").read_bytes();kind="audio/mpeg"
+                    ready=True,published_hls_seconds=700,mp3="/listen/vachacast/radio.mp3",hls="/hls/live.m3u8")).encode();kind="application/json"
+            elif path=="/listen/vachacast/radio.mp3":body=(args.fixtures/"tone.mp3").read_bytes();kind="audio/mpeg"
             elif path=="/covers/fallback.svg":body=b'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"/>';kind="image/svg+xml"
             else:
                 clean=path.lstrip("/") or "index.html"

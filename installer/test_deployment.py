@@ -42,8 +42,8 @@ def main():
         backup=agent.ROOT/"data/install-baseline.sqlite3"
         with sqlite3.connect(backup) as db:assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
         restore=agent.ROOT/"restore-proof";restore.mkdir()
-        shutil.copyfile(backup,restore/"pomexa.sqlite3")
-        with sqlite3.connect(restore/"pomexa.sqlite3") as db:assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+        shutil.copyfile(backup,restore/"vachacast.sqlite3")
+        with sqlite3.connect(restore/"vachacast.sqlite3") as db:assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
         assert not agent.preflight(config)["ok"]
         before=(agent.ROOT/"private/runtime.env").read_bytes()
         try:agent.install(config)
@@ -77,8 +77,8 @@ def main():
                  "-ar","44100","-ac","2","-c:a","flac","/tmp/setup-test.flac")
         audio=subprocess.check_output(["docker","compose","-p",agent.PROJECT,"-f",str(agent.ROOT/"compose.json"),
                                        "exec","-T","engine","curl","-fsS","file:///tmp/setup-test.flac"],timeout=15)
-        job=request("/admin/api/uploads",audio,{"Content-Type":"application/octet-stream","X-Pomexa-CSRF":csrf,
-                    "X-Pomexa-Filename":base64.b64encode(b"setup-test.flac").decode()})
+        job=request("/admin/api/uploads",audio,{"Content-Type":"application/octet-stream","X-VachaCast-CSRF":csrf,
+                    "X-VachaCast-Filename":base64.b64encode(b"setup-test.flac").decode()})
         for _ in range(120):
             job=request("/admin/api/uploads/"+job["id"])
             if job["status"]!="processing":break
@@ -87,15 +87,15 @@ def main():
         index=request("/admin/api/playlists")
         request("/admin/api/playlists/main/tracks",json.dumps({"revision":index["items"][0]["revision"],
                 "ids":[job["track"]["id"]],"action":"move"}).encode(),
-                {"Content-Type":"application/json","X-Pomexa-CSRF":csrf})
+                {"Content-Type":"application/json","X-VachaCast-CSRF":csrf})
         for _ in range(40):
             if request("/api/status")["is_online"]:break
             time.sleep(.25)
         else:raise AssertionError("uploaded tone did not start")
-        with opener.open("http://127.0.0.1:18880/listen/pomexa/radio.mp3",timeout=15) as stream:
+        with opener.open("http://127.0.0.1:18880/listen/vachacast/radio.mp3",timeout=15) as stream:
             assert len(stream.read(32768))==32768
         decoded=subprocess.run(["docker","compose","-p",agent.PROJECT,"-f",str(agent.ROOT/"compose.json"),
-              "exec","-T","engine","ffmpeg","-v","error","-i","http://127.0.0.1:18880/listen/pomexa/radio.mp3",
+              "exec","-T","engine","ffmpeg","-v","error","-i","http://127.0.0.1:18880/listen/vachacast/radio.mp3",
               "-t","1","-f","null","-"],capture_output=True,timeout=30)
         assert decoded.returncode==0
         for _ in range(50):
@@ -111,7 +111,7 @@ def main():
         result.update(passed=True,empty_library_boot=True,owner_login_special_password=True,
                       backup_integrity=True,isolated_restore=True,existing_install_refused=True,
                       permissions_checked=True,anonymous_api_refused=True,compose_raw_password=True,
-                      engine_sha256=hashlib.sha256((agent.ROOT/"artifacts/pomexa-engine").read_bytes()).hexdigest())
+                      engine_sha256=hashlib.sha256((agent.ROOT/"artifacts/vachacast-engine").read_bytes()).hexdigest())
     finally:
         if (agent.ROOT/"compose.json").exists():
             try:agent.dc("down","--remove-orphans")

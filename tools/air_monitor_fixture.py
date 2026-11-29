@@ -21,9 +21,9 @@ with tempfile.TemporaryDirectory(prefix='vachacast-air-monitor-') as folder:
  upstream=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=upstream.serve_forever,daemon=True).start()
  with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
  password=secrets.token_hex(24)
- env={**os.environ,'POMEXA_DATA':str(data),'POMEXA_SITE':str(root/'site'),'POMEXA_BIND':f'127.0.0.1:{port}','POMEXA_ICECAST':f'127.0.0.1:{upstream.server_port}','POMEXA_SOURCE_PASSWORD':secrets.token_hex(24),'POMEXA_ADMIN_PASSWORD':password,'POMEXA_ADMIN_SECURE_COOKIE':'false'}
+ env={**os.environ,'VACHACAST_DATA':str(data),'VACHACAST_SITE':str(root/'site'),'VACHACAST_BIND':f'127.0.0.1:{port}','VACHACAST_ICECAST':f'127.0.0.1:{upstream.server_port}','VACHACAST_SOURCE_PASSWORD':secrets.token_hex(24),'VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false'}
  log=(root/'engine.log').open('wb')
- proc=subprocess.Popen([str(build/'target/x86_64-unknown-linux-musl/release/pomexa-engine'),'serve'],env=env,stdout=log,stderr=log)
+ proc=subprocess.Popen([str(build/'target/x86_64-unknown-linux-musl/release/vachacast-engine'),'serve'],env=env,stdout=log,stderr=log)
  try:
   for _ in range(100):
    assert proc.poll() is None

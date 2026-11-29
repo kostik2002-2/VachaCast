@@ -52,9 +52,9 @@ def main():
     shutil.copy2(ROOT / "admin/vendor/hls-1.6.19.min.js", payload / "starter-site/vendor/hls.min.js")
     shutil.copy2(ROOT / "admin/vendor/hls.LICENSE", payload / "starter-site/vendor/hls.LICENSE")
     with (payload / "Dockerfile.runtime").open("a", encoding="utf-8") as dockerfile:
-        dockerfile.write("\nCOPY licenses/ /usr/share/doc/pomexa-engine/dependencies/\n")
+        dockerfile.write("\nCOPY licenses/ /usr/share/doc/vachacast-engine/dependencies/\n")
     (payload / "artifacts").mkdir()
-    shutil.copy2(binary, payload / "artifacts/pomexa-engine")
+    shutil.copy2(binary, payload / "artifacts/vachacast-engine")
     shutil.copytree(args.licenses, payload / "licenses")
     archive = out / "runtime.tar.gz"
     with tarfile.open(archive, "w:gz") as tar:
@@ -62,12 +62,12 @@ def main():
             if not p.is_file():
                 continue
             info = tar.gettarinfo(str(p), p.relative_to(payload).as_posix())
-            info.mode = 0o755 if info.name == "artifacts/pomexa-engine" else 0o644
+            info.mode = 0o755 if info.name == "artifacts/vachacast-engine" else 0o644
             info.uid = info.gid = 0
             info.uname = info.gname = "root"
             with p.open("rb") as f:
                 tar.addfile(info, f)
-    release = {"installer_version": "0.4.1", "engine_version": "0.5.0", "target": "x86_64-linux-musl",
+    release = {"installer_version": "0.4.2", "engine_version": "0.5.1", "target": "x86_64-linux-musl",
                "runtime_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
                "engine_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
                "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),

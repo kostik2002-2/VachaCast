@@ -1,4 +1,4 @@
-# Pomexa Engine development boundaries
+# VachaCast development boundaries
 
 - Work in stages and keep a working local Git checkpoint with factual test reports.
 - Never stop or modify a separate live station, its music, web server, domains,

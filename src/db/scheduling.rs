@@ -288,7 +288,8 @@ impl Db {
 mod tests {
     use super::*;
     fn lab() -> (PathBuf, Db, String, Vec<Track>) {
-        let root = std::env::temp_dir().join(format!("pomexa-schedule-{}", rand::random::<u64>()));
+        let root =
+            std::env::temp_dir().join(format!("vachacast-schedule-{}", rand::random::<u64>()));
         let db = Db::open(&root).unwrap();
         let p = db.create_playlist("Same jingles").unwrap();
         let tracks: Vec<_> = (0..3)

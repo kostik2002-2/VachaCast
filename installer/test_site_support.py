@@ -75,6 +75,31 @@ class SiteTests(unittest.TestCase):
             self.assertFalse((dest / "downloads").exists())
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), sha)
 
+    def test_known_site_uses_declared_origin_and_new_routes(self):
+        for canonical in ['<link rel="canonical" href="https://old.example.org/">',
+                          "<link href='https://old.example.org/' rel='canonical'>"]:
+            with self.subTest(canonical=canonical), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory); (root / "js").mkdir()
+                (root / "index.html").write_text("<head>" + canonical +
+                    '<meta property="og:url" content="https://old.example.org/">' +
+                    '<link href="https://cdn.example.org/theme.css"></head>', encoding="utf-8")
+                sources = {
+                    "app.js": "const API = '/api/nowplaying/pomexa';\nconst STREAM = '/listen/pomexa/radio.mp3';\nfetch('/future.json');\nnew URL(art, location.origin)",
+                    "stream-playback.js": "fetch('/api/playback');\nconst value={mp3:value.mp3,hls:value.hls};",
+                    "segment-cache.js": "new URL('/hls/live.m3u8', location.href);\nnew URL('/hls/', location.href)",
+                    "playback-view.js": "fetch(path, {});\nfetch('/api/playback/gallery'+query)"
+                }
+                for name, content in sources.items():
+                    (root / "js" / name).write_text(content, encoding="utf-8")
+                site.adapt_vachacast_site(root, "https://new.example.org/radio")
+                index = (root / "index.html").read_text(encoding="utf-8")
+                self.assertNotIn("https://old.example.org/", index)
+                self.assertIn("https://new.example.org/radio/", index)
+                self.assertIn("https://cdn.example.org/theme.css", index)
+                app = (root / "js/app.js").read_text(encoding="utf-8")
+                self.assertIn("window.VachaCastSiteURL('/api/nowplaying')", app)
+                self.assertIn("window.VachaCastSiteURL('/listen/vachacast/radio.mp3')", app)
+
     def test_unknown_player_not_rewritten(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)

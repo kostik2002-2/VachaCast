@@ -27,7 +27,7 @@ def main():
                 return page.evaluate("""async ([path, body, csrf]) => {
                     const response = await fetch(path, {method: body === null ? 'GET' : 'POST',
                         headers: {...(body === null ? {} : {'Content-Type':'application/json'}),
-                                  ...(csrf ? {'X-Pomexa-CSRF':csrf} : {})},
+                                  ...(csrf ? {'X-VachaCast-CSRF':csrf} : {})},
                         body: body === null ? undefined : JSON.stringify(body)});
                     return {ok: response.ok, status: response.status, data: await response.json()};
                 }""", [path, body, csrf])

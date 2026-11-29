@@ -27,7 +27,7 @@
   logout?.addEventListener('click',async()=>{
     logout.disabled=true;
     try{
-      const value=await getSession();const response=await fetch('/admin/api/logout',{method:'POST',credentials:'same-origin',headers:{'x-pomexa-csrf':value.csrf}});
+      const value=await getSession();const response=await fetch('/admin/api/logout',{method:'POST',credentials:'same-origin',headers:{'x-vachacast-csrf':value.csrf}});
       if(response.ok||response.status===401){clearSession();location.replace('/admin');}
       else{const error=await response.json();throw new Error(error.message||'Не удалось выйти');}
     }catch(error){const el=document.getElementById('page-error')||document.getElementById('editor-error');if(el){el.textContent=error.message;el.hidden=false;}}

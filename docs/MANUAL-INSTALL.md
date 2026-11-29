@@ -59,8 +59,8 @@ docker compose version
 ```sh
 mkdir /root/vachacast-download
 cd /root/vachacast-download
-curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.5.0/VachaCast-0.5.0-linux-x86_64.tar.gz
-curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.5.0/SHA256SUMS.txt
+curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.5.1/VachaCast-0.5.1-linux-x86_64.tar.gz
+curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.5.1/SHA256SUMS.txt
 sha256sum --check --ignore-missing SHA256SUMS.txt
 ```
 
@@ -68,7 +68,7 @@ sha256sum --check --ignore-missing SHA256SUMS.txt
 
 ```sh
 mkdir /opt/vachacast
-tar -xzf VachaCast-0.5.0-linux-x86_64.tar.gz --no-same-owner -C /opt/vachacast
+tar -xzf VachaCast-0.5.1-linux-x86_64.tar.gz --no-same-owner -C /opt/vachacast
 cd /opt/vachacast
 ```
 
@@ -113,7 +113,7 @@ docker compose -p vachacast -f compose.json logs --tail=80 https
 ## 6. Сделайте начальную копию БД
 
 ```sh
-docker compose -p vachacast -f compose.json exec -T engine pomexa-engine backup /data/install-baseline.sqlite3
+docker compose -p vachacast -f compose.json exec -T engine vachacast-engine backup /data/install-baseline.sqlite3
 ```
 
 Файл назначения должен отсутствовать. Команда проверяет целостность SQLite; эта начальная копия не содержит будущую музыку. Настройте регулярные копии по [BACKUP.md](BACKUP.md).
@@ -140,4 +140,4 @@ docker compose -p vachacast -f compose.json stop
 
 В архиве нет музыки, базы, паролей или Docker-образов. В него входят движок, Dockerfile, конфигурационные модули, готовый сайт и лицензии Rust-зависимостей. Версии Debian-пакетов определяются при сборке образа на вашем VPS.
 
-Проверка ручной конфигурации и изолированного запуска описана в [RELEASE-0.5.0.md](RELEASE-0.5.0.md). Публичный ACME, конкретный firewall провайдера и все устройства пользователя этим локальным тестом не воспроизводятся.
+Проверка ручной конфигурации и изолированного запуска описана в [RELEASE-0.5.1.md](RELEASE-0.5.1.md). Публичный ACME, конкретный firewall провайдера и все устройства пользователя этим локальным тестом не воспроизводятся.

@@ -26,7 +26,7 @@ def main():
         ice_log=(lab/'icecast.log').open('wb');ice=subprocess.Popen([str(icecast),'-c',str(cfg)],stdout=ice_log,stderr=ice_log)
         long_track=fixtures/'long.mp3';subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i','sine=frequency=541.2:duration=120','-ar','44100','-ac','2','-c:a','libmp3lame','-b:a','320k','-metadata','artist=Long Browser Test','-metadata','title=Protected audio',str(long_track)],check=True,capture_output=True)
 
-        env={**os.environ,'POMEXA_DATA':str(lab/'data'),'POMEXA_SITE':str(lab/'site'),'POMEXA_BIND':f'127.0.0.1:{port}','POMEXA_ICECAST':f'127.0.0.1:{ice_port}','POMEXA_SOURCE_PASSWORD':source_password,'POMEXA_ADMIN_PASSWORD':password,'POMEXA_ADMIN_SECURE_COOKIE':'false'}
+        env={**os.environ,'VACHACAST_DATA':str(lab/'data'),'VACHACAST_SITE':str(lab/'site'),'VACHACAST_BIND':f'127.0.0.1:{port}','VACHACAST_ICECAST':f'127.0.0.1:{ice_port}','VACHACAST_SOURCE_PASSWORD':source_password,'VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false'}
         log=(lab/'engine.log').open('wb');engine=subprocess.Popen([str(args.binary.resolve()),'serve'],cwd=ROOT,env=env,stdout=log,stderr=log)
         try:
             deadline=time.monotonic()+10
@@ -203,7 +203,7 @@ def main():
                     expect(page.locator('#playlist-delete')).to_be_hidden();expect(page.locator('#current-playlist')).to_have_text('Основная ротация')
                     expect(page.locator('#playlist-settings')).to_be_hidden();expect(page.locator('#track-count')).to_have_text('(1)')
                     session=api('/admin/api/session');main=next(t for t in api('/admin/api/playlists')['items'] if t['id']=='main')
-                    protected=context.request.post(base+'/admin/api/playlists/main/delete',headers={'Origin':base,'X-Pomexa-CSRF':session['csrf']},data={'revision':main['revision']})
+                    protected=context.request.post(base+'/admin/api/playlists/main/delete',headers={'Origin':base,'X-VachaCast-CSRF':session['csrf']},data={'revision':main['revision']})
                     assert protected.status==403 and protected.json()['error']=='main_playlist_protected'
                     assert api('/admin/api/library?playlist=main')['total']==1
                     assert len(api('/admin/api/playlists')['items'])==1

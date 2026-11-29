@@ -45,7 +45,7 @@ def main():
    def log_message(self,*args):pass
    def do_GET(self):
     path=unquote(urlsplit(self.path).path);data=None;mime='application/octet-stream'
-    if path=='/api/playback':data=json.dumps({'settings':{'mode':policy['mode'],'revision':policy['revision']},'delay_seconds':600 if policy['mode']=='hls' else 0,'mp3':'/listen/pomexa/radio.mp3','hls':'/hls/live.m3u8','ready':True}).encode();mime='application/json'
+    if path=='/api/playback':data=json.dumps({'settings':{'mode':policy['mode'],'revision':policy['revision']},'delay_seconds':600 if policy['mode']=='hls' else 0,'mp3':'/listen/vachacast/radio.mp3','hls':'/hls/live.m3u8','ready':True}).encode();mime='application/json'
     elif path=='/api/playback/gallery':
      if policy['gallery_error']:self.send_error(503);return
      query=__import__('urllib.parse',fromlist=['parse_qs']).parse_qs(urlsplit(self.path).query)
@@ -58,7 +58,7 @@ def main():
     elif path.startswith('/covers/'):
      if policy['hold_covers']:cover_gate.wait(timeout=12)
      data=png(int(Path(path).stem,16)%256);mime='image/png'
-    elif path=='/listen/pomexa/radio.mp3':data=b''.join(list(media.values())[:8]);mime='audio/mpeg'
+    elif path=='/listen/vachacast/radio.mp3':data=b''.join(list(media.values())[:8]);mime='audio/mpeg'
     elif path in ['/js/playback-view.js','/js/stream-playback.js','/js/segment-cache.js']:data=(ROOT/'tools'/Path(path).name).read_bytes();mime='application/javascript'
     else:
      candidate=ROOT/'site'/('index.html' if path=='/' else path.lstrip('/'))

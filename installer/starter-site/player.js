@@ -33,7 +33,7 @@
     if (!policy || !online || !policy.ready) return;
     wanted = true; buttonText('Отменить'); say('Подключаем звук…');
     if (policy.settings.mode !== 'hls') {
-      audio.src = localPath(policy.mp3, '/listen/pomexa/radio.mp3'); playAudio(); return;
+      audio.src = localPath(policy.mp3, '/listen/vachacast/radio.mp3'); playAudio(); return;
     }
     const src = localPath(policy.hls, '/hls/live.m3u8');
     if (window.Hls?.isSupported()) {

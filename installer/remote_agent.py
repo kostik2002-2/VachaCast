@@ -254,8 +254,8 @@ def extract_runtime(archive, dest, expected):
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as f:
                 shutil.copyfileobj(tar.extractfile(m), f)
-            target.chmod(0o755 if m.name == "artifacts/pomexa-engine" else 0o644)
-    binary = dest / "artifacts/pomexa-engine"
+            target.chmod(0o755 if m.name == "artifacts/vachacast-engine" else 0o644)
+    binary = dest / "artifacts/vachacast-engine"
     head = binary.read_bytes()[:20]
     if len(head) < 20 or head[:5] != b"\x7fELF\x02" or head[18:20] != b"\x3e\x00":
         raise InstallError("Бинарник не является Linux x86-64 ELF")
@@ -288,13 +288,13 @@ def compose_config(domain, net, caddy_image="caddy:2", existing_proxy=False):
             "logging": {"driver": "json-file", "options": {"max-size": "5m", "max-file": "3"}}}
     def service(name, **values):
         return {**base, "networks": {"radio": {"ipv4_address": str(net.network_address + name)}}, **values}
-    image = "vachacast:installer-0.2"
+    image = "vachacast:0.5.1"
     engine = service(2, image=image, build={"context": ".", "dockerfile": "Dockerfile.runtime"},
         mem_limit="512m", cpus=1.0, pids_limit=96,
         ports=["127.0.0.1:18880:18880"],
         env_file=[{"path": "private/runtime.env", "format": "raw"}],
-        environment={"POMEXA_BIND": "0.0.0.0:18880", "POMEXA_DATA": "/data", "POMEXA_SITE": "/site",
-                     "POMEXA_ICECAST": "icecast:8000", "POMEXA_TRUSTED_PROXIES": str(net.network_address + 4) if domain else (str(net.network_address + 1) if existing_proxy else ""),
+        environment={"VACHACAST_BIND": "0.0.0.0:18880", "VACHACAST_DATA": "/data", "VACHACAST_SITE": "/site",
+                     "VACHACAST_ICECAST": "icecast:8000", "VACHACAST_TRUSTED_PROXIES": str(net.network_address + 4) if domain else (str(net.network_address + 1) if existing_proxy else ""),
                      "RUST_LOG": "info"},
         volumes=["./data:/data", "./site:/site:ro"], tmpfs=["/tmp:size=192m,noexec,nosuid"],
         depends_on={"icecast": {"condition": "service_healthy"}},
@@ -361,7 +361,7 @@ def install(config):
         extract_runtime(archive, ROOT, expected)
         write(ROOT / ".dockerignore", "\n".join([
             "**", "!Dockerfile.runtime", "!LICENSE", "!NOTICE", "!artifacts/",
-            "!artifacts/pomexa-engine", "!admin/", "!admin/vendor/",
+            "!artifacts/vachacast-engine", "!admin/", "!admin/vendor/",
             "!admin/vendor/*.LICENSE", "!licenses/", "!licenses/**", ""
         ]), 0o644)
         if not report["docker_present"]:
@@ -377,9 +377,9 @@ def install(config):
         os.chown(private, 0, 10001)
         private.chmod(0o710)
         source = secrets.token_hex(32)
-        write(private / "runtime.env", "POMEXA_SOURCE_PASSWORD=" + source +
-              "\nPOMEXA_ADMIN_PASSWORD=" + password +
-              "\nPOMEXA_ADMIN_SECURE_COOKIE=" + str(bool(domain)).lower() + "\nPOMEXA_HLS_SEGMENTS=120\n")
+        write(private / "runtime.env", "VACHACAST_SOURCE_PASSWORD=" + source +
+              "\nVACHACAST_ADMIN_PASSWORD=" + password +
+              "\nVACHACAST_ADMIN_SECURE_COOKIE=" + str(bool(domain)).lower() + "\nVACHACAST_HLS_SEGMENTS=120\n")
         write(private / "icecast.xml", icecast_config(source), 0o640)
         os.chown(private / "icecast.xml", 0, 10001)
         site_zip = config.get("site_archive")
@@ -421,7 +421,7 @@ def install(config):
                               input=payload, text=True, capture_output=True, timeout=30, cwd=ROOT)
         if proc.returncode or "csrf" not in json.loads(proc.stdout):
             raise InstallError("Контрольный вход в админку не прошёл")
-        dc("exec", "-T", "engine", "pomexa-engine", "backup", "/data/install-baseline.sqlite3")
+        dc("exec", "-T", "engine", "vachacast-engine", "backup", "/data/install-baseline.sqlite3")
         # CLI backup performs integrity_check; restore proof belongs to the isolated integration test.
         dc("exec", "-T", "engine", "ffmpeg", "-version")
         if report["site_url"]:

@@ -8,7 +8,7 @@ def main():
   lab=Path(temporary);data=lab/'data'
   with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
   base=f'http://127.0.0.1:{port}';initial=secrets.token_hex(24);replacement=secrets.token_hex(24)
-  env={**os.environ,'POMEXA_DATA':str(data),'POMEXA_SITE':str(lab/'site'),'POMEXA_BIND':f'127.0.0.1:{port}','POMEXA_ICECAST':'127.0.0.1:1','POMEXA_SOURCE_PASSWORD':secrets.token_hex(24),'POMEXA_ADMIN_PASSWORD':initial,'POMEXA_ADMIN_SECURE_COOKIE':'false'}
+  env={**os.environ,'VACHACAST_DATA':str(data),'VACHACAST_SITE':str(lab/'site'),'VACHACAST_BIND':f'127.0.0.1:{port}','VACHACAST_ICECAST':'127.0.0.1:1','VACHACAST_SOURCE_PASSWORD':secrets.token_hex(24),'VACHACAST_ADMIN_PASSWORD':initial,'VACHACAST_ADMIN_SECURE_COOKIE':'false'}
   subprocess.run([binary,'check'],env=env,check=True,capture_output=True)
   before=lab/'before.sqlite3';subprocess.run([binary,'backup',str(before)],env=env,check=True,capture_output=True)
   with sqlite3.connect(before) as db:assert db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
@@ -25,7 +25,7 @@ def main():
   processes=[];logs=[]
   def start(secure=False):
    log=(lab/('secure.log' if secure else 'engine-'+str(len(processes))+'.log')).open('wb');logs.append(log)
-   p=subprocess.Popen([binary,'serve'],env={**env,'POMEXA_ADMIN_SECURE_COOKIE':str(secure).lower()},stdout=log,stderr=log);processes.append(p)
+   p=subprocess.Popen([binary,'serve'],env={**env,'VACHACAST_ADMIN_SECURE_COOKIE':str(secure).lower()},stdout=log,stderr=log);processes.append(p)
    for _ in range(200):
     assert p.poll() is None
     try:request(client(),'/api/status');return p
@@ -38,8 +38,8 @@ def main():
    request(second,'/admin/api/login',{'password':initial})
    form={'current_password':initial,'new_password':replacement,'confirmation':replacement}
    request(owner,'/admin/api/password',form,403)
-   request(owner,'/admin/api/password',form,403,{'x-pomexa-csrf':csrf['csrf'],'Origin':'https://evil.invalid'})
-   changed,h=request(owner,'/admin/api/password',form,200,{'x-pomexa-csrf':csrf['csrf']})
+   request(owner,'/admin/api/password',form,403,{'x-vachacast-csrf':csrf['csrf'],'Origin':'https://evil.invalid'})
+   changed,h=request(owner,'/admin/api/password',form,200,{'x-vachacast-csrf':csrf['csrf']})
    assert changed['changed'] and changed['reauthenticate'] and 'Max-Age=0' in h['Set-Cookie']
    request(owner,'/admin/api/session',status=401);request(second,'/admin/api/session',status=401)
    request(client(),'/admin/api/login',{'password':initial},401)
@@ -55,8 +55,8 @@ def main():
    assert '; Secure' in h['Set-Cookie']
    request(secure_client,'/admin/api/session',status=401)
    p.terminate();p.wait(timeout=10)
-   restored=lab/'restored';restored.mkdir();(restored/'pomexa.sqlite3').write_bytes(before.read_bytes())
-   subprocess.run([binary,'check'],env={**env,'POMEXA_DATA':str(restored)},check=True,capture_output=True)
+   restored=lab/'restored';restored.mkdir();(restored/'vachacast.sqlite3').write_bytes(before.read_bytes())
+   subprocess.run([binary,'check'],env={**env,'VACHACAST_DATA':str(restored)},check=True,capture_output=True)
    result.update(passed=True,two_sessions_revoked=True,old_password_rejected=True,new_password_accepted=True,rotation_survives_restart=True,bootstrap_env_does_not_override_saved_verifier=True,csrf_and_foreign_origin_rejected=True,secure_cookie_emitted=True,secure_cookie_not_sent_over_http=True,backup_integrity_and_isolated_restore=True,binary_sha256=hashlib.sha256(args.binary.read_bytes()).hexdigest())
   finally:
    for p in reversed(processes):

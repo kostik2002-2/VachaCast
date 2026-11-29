@@ -122,8 +122,8 @@ def adapt_vachacast_site(dest, public_url=""):
     dest = Path(dest)
     files = {
         "js/app.js": [
-            ("const API = '/api/nowplaying/pomexa';", "const API = window.VachaCastSiteURL('/api/nowplaying/pomexa');"),
-            ("const STREAM = '/listen/pomexa/radio.mp3';", "const STREAM = window.VachaCastSiteURL('/listen/pomexa/radio.mp3');"),
+            ("const API = '/api/nowplaying/pomexa';", "const API = window.VachaCastSiteURL('/api/nowplaying');"),
+            ("const STREAM = '/listen/pomexa/radio.mp3';", "const STREAM = window.VachaCastSiteURL('/listen/vachacast/radio.mp3');"),
             ("fetch('/future.json'", "fetch(window.VachaCastSiteURL('/future.json')"),
             ("new URL(art, location.origin)", "new URL(window.VachaCastSiteURL(art), location.origin)"),
         ],

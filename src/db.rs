@@ -43,6 +43,7 @@ pub struct Track {
 pub struct Db {
     pub connection: Mutex<Connection>,
     pub root: PathBuf,
+    pub database_path: PathBuf,
 }
 pub fn metadata_hash(artist: &str, title: &str, album: &str) -> String {
     format!(
@@ -85,7 +86,8 @@ fn read_tracks_from(c: &Connection, filter: i64) -> Result<Vec<Track>> {
 impl Db {
     pub fn open(root: &Path) -> Result<Self> {
         std::fs::create_dir_all(root)?;
-        let mut c = Connection::open(root.join("pomexa.sqlite3"))?;
+        let database_path = crate::compat::database_path(root)?;
+        let mut c = Connection::open(&database_path)?;
         c.busy_timeout(Duration::from_secs(5))?;
         let version: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         ensure!(version <= 10, "Database schema is newer than this engine");
@@ -150,6 +152,7 @@ impl Db {
         Ok(Self {
             connection: Mutex::new(c),
             root: root.to_path_buf(),
+            database_path,
         })
     }
     pub fn tracks(&self) -> Result<Vec<Track>> {
@@ -508,8 +511,10 @@ mod tests {
     }
     #[test]
     fn migration_keeps_legacy_tracks_and_does_not_invent_source_names() {
-        let root =
-            std::env::temp_dir().join(format!("pomexa-source-migration-{}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!(
+            "vachacast-source-migration-{}",
+            rand::random::<u64>()
+        ));
         let db = Db::open(&root).unwrap();
         let track = Track {
             id: "e".repeat(64),
@@ -543,7 +548,7 @@ mod tests {
     }
     #[test]
     fn source_filename_is_durable_and_failed_duplicates_do_not_overwrite_it() {
-        let root = std::env::temp_dir().join(format!("pomexa-source-{}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!("vachacast-source-{}", rand::random::<u64>()));
         let db = Db::open(&root).unwrap();
         let mut track = Track {
             id: "f".repeat(64),
@@ -584,7 +589,8 @@ mod tests {
     }
     #[test]
     fn unidentified_tracks_keep_separate_ids_and_id_collisions_fail() {
-        let root = std::env::temp_dir().join(format!("pomexa-untagged-{}", rand::random::<u64>()));
+        let root =
+            std::env::temp_dir().join(format!("vachacast-untagged-{}", rand::random::<u64>()));
         let db = Db::open(&root).unwrap();
         let mut track = Track {
             id: "a".repeat(64),
@@ -612,7 +618,7 @@ mod tests {
     }
     #[test]
     fn deletion_keeps_history_reimport_restores_and_interrupted_move_recovers() {
-        let root = std::env::temp_dir().join(format!("pomexa-trash-{}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!("vachacast-trash-{}", rand::random::<u64>()));
         let db = Db::open(&root).unwrap();
         std::fs::create_dir(root.join("library")).unwrap();
         let mut track = Track {
@@ -671,7 +677,7 @@ mod tests {
     }
     #[test]
     fn queue_persisted_and_history_actual_only() {
-        let root = std::env::temp_dir().join(format!("pomexa-db-{}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!("vachacast-db-{}", rand::random::<u64>()));
         let d = Db::open(&root).unwrap();
         for n in 0..2 {
             let t = Track {

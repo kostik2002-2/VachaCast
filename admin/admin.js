@@ -9,10 +9,10 @@
   let visibleTracks = [];
   let settingsLoading = false, settingsPending = false, settingsCloseTimer, settingsCycle = 0, settingsId = '', settingsOriginal;
   let createPending = false, createCloseTimer, createCycle = 0;
-  const mutationHeaders = () => ({'content-type': 'application/json', 'x-pomexa-csrf': csrf});
+  const mutationHeaders = () => ({'content-type': 'application/json', 'x-vachacast-csrf': csrf});
   let maxUpload = 128 * 1024 * 1024;
   function loginView() {
-    window.VachaCastShell.clearSession(); csrf = ''; window.PomexaBroadcast.reset(); $('header-session-actions').hidden = true; clearInterval(airTimer); libraryRequest?.abort();
+    window.VachaCastShell.clearSession(); csrf = ''; window.VachaCastBroadcast.reset(); $('header-session-actions').hidden = true; clearInterval(airTimer); libraryRequest?.abort();
     moveRequest?.abort(); if ($('move-dialog').open) $('move-dialog').close();
     if ($('settings-dialog').open) $('settings-dialog').close();
     if ($('create-dialog').open) $('create-dialog').close(); closePlaylistMenu();
@@ -30,7 +30,7 @@
   async function airStatus() {
     try {
       const data = await request('/api/status');
-      window.PomexaBroadcast.render(data.broadcast, data.is_online);
+      window.VachaCastBroadcast.render(data.broadcast, data.is_online);
     } catch { $('air-status').textContent = 'Статус недоступен'; }
   }
   // Official Bootstrap Icons SVG paths; MIT license in admin/vendor/bootstrap-icons.LICENSE.
@@ -92,7 +92,7 @@
     try {
       const current = await request('/admin/api/tracks/' + encodeURIComponent(track.id));
       if (!window.confirm('Удалить «' + current.track.artist + ' — ' + current.track.title + '» из библиотеки и очереди? Копия файла останется в корзине сервера.')) return;
-      await request('/admin/api/tracks/' + encodeURIComponent(track.id) + '/delete', {method: 'POST', headers: {'content-type': 'application/json', 'x-pomexa-csrf': csrf}, body: JSON.stringify({revision: current.revision})});
+      await request('/admin/api/tracks/' + encodeURIComponent(track.id) + '/delete', {method: 'POST', headers: {'content-type': 'application/json', 'x-vachacast-csrf': csrf}, body: JSON.stringify({revision: current.revision})});
       if (page > 0 && total - 1 <= page * pageSize) page--;
       await library();
     } catch (error) { alertError(error.message); }
@@ -423,7 +423,7 @@
     const next = new URLSearchParams(location.search).get('next');
     if (next && (/^\/admin\/(?:settings|about|air)\/?$/.test(next) || /^\/admin\/tracks\/[a-f0-9]{64}$/.test(next))) { location.replace(next); return; }
     if (afterLogin) { location.replace('/admin/air'); return; }
-    window.VachaCastShell.setSession(session); csrf = session.csrf; window.PomexaBroadcast.init(csrf); $('header-session-actions').hidden = false; maxUpload = session.max_upload_bytes || maxUpload;
+    window.VachaCastShell.setSession(session); csrf = session.csrf; window.VachaCastBroadcast.init(csrf); $('header-session-actions').hidden = false; maxUpload = session.max_upload_bytes || maxUpload;
     $('login-view').hidden = true; $('boot').hidden = true; $('workspace').hidden = false;
     $('app-error').hidden = true; $('upload-status').textContent = ''; page = 0; filter = 'all';
     await library(); await airStatus(); clearInterval(airTimer); airTimer = setInterval(airStatus, 5000);
@@ -437,7 +437,7 @@
     finally { $('login-button').disabled = false; }
   });
   $('logout').addEventListener('click', async () => {
-    try { await request('/admin/api/logout', {method: 'POST', headers: {'x-pomexa-csrf': csrf}}); loginView(); }
+    try { await request('/admin/api/logout', {method: 'POST', headers: {'x-vachacast-csrf': csrf}}); loginView(); }
     catch (error) { alertError(error.message); }
   });
   $('search').addEventListener('input', () => { libraryRequest?.abort(); clearTimeout(searchTimer); searchTimer = setTimeout(() => { page = 0; if (filter !== 'duplicates') filter = 'all'; $('playlist-status').textContent = ''; void library(); }, 200); });
@@ -479,9 +479,9 @@
   function upload(item, label) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest(); xhr.open('POST', '/admin/api/uploads'); xhr.responseType = 'json'; xhr.timeout = 300000;
-      xhr.setRequestHeader('content-type', 'application/octet-stream'); xhr.setRequestHeader('x-pomexa-csrf', csrf);
-      xhr.setRequestHeader('x-pomexa-metadata', btoa('{}'));
-      xhr.setRequestHeader('x-pomexa-filename', btoa(String.fromCharCode(...new TextEncoder().encode(item.file.name))));
+      xhr.setRequestHeader('content-type', 'application/octet-stream'); xhr.setRequestHeader('x-vachacast-csrf', csrf);
+      xhr.setRequestHeader('x-vachacast-metadata', btoa('{}'));
+      xhr.setRequestHeader('x-vachacast-filename', btoa(String.fromCharCode(...new TextEncoder().encode(item.file.name))));
       xhr.upload.onprogress = event => {
         if (event.lengthComputable) {
           const percent = Math.round(event.loaded / event.total * 100); $('upload-meter').value = percent;
@@ -586,8 +586,8 @@
       $('upload-status').className = 'small mt-3 mb-0 alert p-3 ' + (failed || stopped ? 'alert-danger' : added ? 'alert-success' : 'alert-secondary');
     } finally { busy(false); $('upload-progress').hidden = true; }
   }
-  document.addEventListener('pomexa-auth-expired', loginView);
-  document.addEventListener('pomexa-broadcast-change', () => void airStatus());
+  document.addEventListener('vachacast-auth-expired', loginView);
+  document.addEventListener('vachacast-broadcast-change', () => void airStatus());
   document.addEventListener('vachacast-session-restored',event=>void workspace(event.detail));
   window.VachaCastShell.getSession().then(workspace).catch(error => {
     loginView(); if (!error.message.includes('Войдите')) { $('login-error').textContent = error.message; $('login-error').hidden = false; }

@@ -68,7 +68,7 @@ def main():
    report['offline']={'elapsed_seconds':elapsed,'audio_advance':after['time']-start['time'],'distinct_plays':len(plays),'before':start,'after':after}
    report['audio_frequency'].append(verify_audio())
    context.set_offline(False);page.wait_for_timeout(12000);report['recovered']=presentation();assert report['recovered']['time']>after['time']+10
-   page.select_option('#engine-mode','direct');page.wait_for_function("!document.querySelector('audio').paused&&document.querySelector('audio').currentSrc.includes('/listen/pomexa/radio.mp3')",timeout=20000)
+   page.select_option('#engine-mode','direct');page.wait_for_function("!document.querySelector('audio').paused&&document.querySelector('audio').currentSrc.includes('/listen/vachacast/radio.mp3')",timeout=20000)
    page.wait_for_function("document.querySelector('#draggable-cover > img').currentSrc.includes('/api/station/')",timeout=10000)
    report['direct_restored']=True;report['page_errors']=errors;assert not errors,errors
    report['passed']=True;browser.close()

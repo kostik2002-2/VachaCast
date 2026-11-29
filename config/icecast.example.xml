@@ -2,7 +2,7 @@
 <icecast>
   <location>Isolated laboratory</location>
   <admin>owner@example.invalid</admin>
-  <hostname>pomexa-test.invalid</hostname>
+  <hostname>radio.example.invalid</hostname>
   <limits><clients>50</clients><sources>2</sources><queue-size>131072</queue-size><burst-size>16384</burst-size></limits>
   <authentication>
     <source-password>[REDACTED_SECRET]</source-password>

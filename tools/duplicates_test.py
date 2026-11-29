@@ -9,7 +9,7 @@ def main():
   lab=Path(temporary);password=secrets.token_hex(24)
   with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
   base=f'http://127.0.0.1:{port}'
-  env={**os.environ,'POMEXA_DATA':str(lab/'data'),'POMEXA_SITE':str(lab/'site'),'POMEXA_BIND':f'127.0.0.1:{port}','POMEXA_ICECAST':'127.0.0.1:1','POMEXA_ADMIN_PASSWORD':password,'POMEXA_ADMIN_SECURE_COOKIE':'false','POMEXA_SOURCE_PASSWORD':secrets.token_hex(24)}
+  env={**os.environ,'VACHACAST_DATA':str(lab/'data'),'VACHACAST_SITE':str(lab/'site'),'VACHACAST_BIND':f'127.0.0.1:{port}','VACHACAST_ICECAST':'127.0.0.1:1','VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false','VACHACAST_SOURCE_PASSWORD':secrets.token_hex(24)}
   def ffmpeg(*arguments):subprocess.run(['ffmpeg','-nostdin','-v','error',*arguments],check=True,capture_output=True,timeout=30)
   cover=lab/'cover.png'
   ffmpeg('-f','lavfi','-i','color=c=blue:s=64x64','-frames:v','1','-threads','1',str(cover))
@@ -22,14 +22,14 @@ def main():
   jar=http.cookiejar.CookieJar();client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
   csrf=''
   def request(path,body=None,headers=None,status=200):
-   values={'content-type':'application/json','x-pomexa-csrf':csrf,**(headers or {})}
+   values={'content-type':'application/json','x-vachacast-csrf':csrf,**(headers or {})}
    payload=json.dumps(body).encode() if body is not None and not isinstance(body,bytes) else body
    try:r=client.open(urllib.request.Request(base+path,payload,values),timeout=10)
    except urllib.error.HTTPError as e:r=e
    raw=r.read();assert r.status==status,(path,r.status,raw[:300])
    return json.loads(raw) if raw else None
   def upload(path,metadata=None):
-   headers={'content-type':'application/octet-stream','x-pomexa-filename':base64.b64encode(path.name.encode()).decode(),'x-pomexa-metadata':base64.b64encode(json.dumps(metadata or {}).encode()).decode()}
+   headers={'content-type':'application/octet-stream','x-vachacast-filename':base64.b64encode(path.name.encode()).decode(),'x-vachacast-metadata':base64.b64encode(json.dumps(metadata or {}).encode()).decode()}
    job=request('/admin/api/uploads',path.read_bytes(),headers,202)
    deadline=time.monotonic()+40
    while True:
@@ -64,7 +64,7 @@ def main():
    assert request('/admin/api/library?playlist=duplicates')['total']==2
    f1=upload(flac);f2=upload(flac);assert f1['id']!=f2['id']
    assert request('/admin/api/library?playlist=duplicates')['total']==4
-   with sqlite3.connect(lab/'data/pomexa.sqlite3') as db:
+   with sqlite3.connect(lab/'data/vachacast.sqlite3') as db:
     assert db.execute('PRAGMA user_version').fetchone()[0]==10
     assert db.execute('PRAGMA foreign_key_check').fetchall()==[]
     assert db.execute('SELECT count(*) FROM tracks WHERE audio_hash=(SELECT audio_hash FROM tracks WHERE id=?)',(first['id'],)).fetchone()[0]==3

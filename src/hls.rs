@@ -48,6 +48,7 @@ fn id3_tag(samples: u64, timeline: Option<&Value>) -> Vec<u8> {
     if let Some(timeline) = timeline {
         let encoded = serde_json::to_vec(timeline).expect("JSON values serialize");
         if encoded.len() <= 262144 {
+            // Stable wire identifier: existing site players must keep decoding buffered segments.
             frame.extend(private_frame(b"org.pomexa.timeline.v1", &encoded));
         } else {
             tracing::warn!(
@@ -192,7 +193,7 @@ mod tests {
     }
     #[test]
     fn timestamp_and_atomic_window() {
-        let root = std::env::temp_dir().join(format!("pomexa-hls-{}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!("vachacast-hls-{}", rand::random::<u64>()));
         let mut h = Hls::new(root.clone(), 2).unwrap();
         for _ in 0..920 {
             h.push(&[1, 2, 3]).unwrap();
@@ -206,7 +207,7 @@ mod tests {
     }
     #[test]
     fn cues_follow_sample_clock_across_a_segment_boundary() {
-        let root = std::env::temp_dir().join(format!("pomexa-cues-{}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!("vachacast-cues-{}", rand::random::<u64>()));
         let mut h = Hls::new(root.clone(), 2).unwrap();
         h.begin_track(7, 100., 30., json!({"id":"a","title":"First"}));
         for _ in 0..220 {

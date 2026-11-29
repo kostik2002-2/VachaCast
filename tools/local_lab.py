@@ -14,8 +14,8 @@ def main():
  assert not state.exists(),'Existing lab state; inspect first'
  assert a.icecast and a.icecast.is_file()
  data=ROOT/'data';data.mkdir(exist_ok=True);password=secrets.token_hex(24)
- env={**os.environ,'POMEXA_DATA':str(data),'POMEXA_SOURCE_PASSWORD':password,'RUST_LOG':'info'}
- binary=ROOT/'target/release/pomexa-engine';results=[]
+ env={**os.environ,'VACHACAST_DATA':str(data),'VACHACAST_SOURCE_PASSWORD':password,'RUST_LOG':'info'}
+ binary=ROOT/'target/release/vachacast-engine';results=[]
  for f in ['test-0.flac','test-1.mp3','test-2.mp3','invalid-192.mp3','invalid-vbr.mp3','invalid-truncated.mp3']:
   source=private/'fixtures'/f
   before=hashlib.sha256(source.read_bytes()).hexdigest()

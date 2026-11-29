@@ -54,11 +54,11 @@ def main():
         base = f'http://127.0.0.1:{port}'
         source_password = secrets.token_hex(24)
         password = secrets.token_hex(24)
-        env = {**os.environ, 'POMEXA_DATA': str(lab / 'data'), 'POMEXA_SITE': str(lab / 'site'),
-               'POMEXA_BIND': f'127.0.0.1:{port}', 'POMEXA_ICECAST': f'127.0.0.1:{ice_port}',
-               'POMEXA_SOURCE_PASSWORD': source_password, 'RUST_LOG': 'info'}
-        env.pop('POMEXA_ADMIN_PASSWORD', None)
-        env.pop('POMEXA_ADMIN_SECURE_COOKIE', None)
+        env = {**os.environ, 'VACHACAST_DATA': str(lab / 'data'), 'VACHACAST_SITE': str(lab / 'site'),
+               'VACHACAST_BIND': f'127.0.0.1:{port}', 'VACHACAST_ICECAST': f'127.0.0.1:{ice_port}',
+               'VACHACAST_SOURCE_PASSWORD': source_password, 'RUST_LOG': 'info'}
+        env.pop('VACHACAST_ADMIN_PASSWORD', None)
+        env.pop('VACHACAST_ADMIN_SECURE_COOKIE', None)
         jar = http.cookiejar.CookieJar()
         opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 
@@ -76,7 +76,7 @@ def main():
         def start_engine(enabled):
             current = dict(env)
             if enabled:
-                current['POMEXA_ADMIN_PASSWORD'] = password
+                current['VACHACAST_ADMIN_PASSWORD'] = password
             log = (lab / ('engine-on.log' if enabled else 'engine-off.log')).open('wb')
             proc = subprocess.Popen([str(binary), 'serve'], env=current, stdout=log, stderr=log, cwd=ROOT)
             processes.append(proc)
@@ -148,11 +148,11 @@ def main():
             assert library['total'] == 0
             check('Owner login, cookies, CSP, closed library and static asset allowlist')
             original_name = 'Группа — <track>.mp3'
-            upload_headers = {'Content-Type': 'application/octet-stream', 'X-Pomexa-CSRF': csrf, 'X-Pomexa-Filename': base64.b64encode(original_name.encode()).decode()}
+            upload_headers = {'Content-Type': 'application/octet-stream', 'X-VachaCast-CSRF': csrf, 'X-VachaCast-Filename': base64.b64encode(original_name.encode()).decode()}
             request('/admin/api/uploads', b'not audio', {'Content-Type': 'application/octet-stream'}, status=403)
             request('/admin/api/uploads', b'not audio', {**upload_headers, 'Origin': 'https://evil.invalid'}, status=403)
-            request('/admin/api/uploads', b'not audio', {**upload_headers, 'X-Pomexa-Metadata': 'invalid'}, status=400)
-            request('/admin/api/uploads', b'not audio', {**upload_headers, 'X-Pomexa-Filename': 'invalid'}, status=400)
+            request('/admin/api/uploads', b'not audio', {**upload_headers, 'X-VachaCast-Metadata': 'invalid'}, status=400)
+            request('/admin/api/uploads', b'not audio', {**upload_headers, 'X-VachaCast-Filename': 'invalid'}, status=400)
             request('/admin/api/uploads', b'not audio', {**upload_headers, 'Content-Type': 'text/plain'}, status=415)
             cookies = '; '.join(f'{c.name}={c.value}' for c in jar)
             connection = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
@@ -171,7 +171,7 @@ def main():
             stored = lab / 'data/library' / (first['id'] + '.mp3')
             assert stored.read_bytes() == mp3
             check('MP3 upload imported without changing any file bytes')
-            playlist_headers = {'Content-Type':'application/json','X-Pomexa-CSRF':csrf}
+            playlist_headers = {'Content-Type':'application/json','X-VachaCast-CSRF':csrf}
             index,_ = request('/admin/api/playlists')
             assert len(index['items'])==1 and index['items'][0]['id']=='main' and index['items'][0]['name']=='Основная ротация'
             assert index['unassigned']==1 and index['items'][0]['track_count']==0
@@ -202,7 +202,7 @@ def main():
 
             def monitor():
                 try:
-                    with urllib.request.urlopen(base + '/listen/pomexa/radio.mp3', timeout=10) as response:
+                    with urllib.request.urlopen(base + '/listen/vachacast/radio.mp3', timeout=10) as response:
                         while not stopped.is_set():
                             chunk = response.read(16384)
                             if not chunk:
@@ -215,7 +215,7 @@ def main():
             reader.start()
             metadata = {'artist': 'Тестовая Группа', 'title': '<script>alert(1)</script>', 'album': 'Альбом'}
             encoded = base64.b64encode(json.dumps(metadata).encode()).decode()
-            flac_job, _ = request('/admin/api/uploads', (fixtures / 'test-0.flac').read_bytes(), {**upload_headers, 'X-Pomexa-Metadata': encoded}, status=202)
+            flac_job, _ = request('/admin/api/uploads', (fixtures / 'test-0.flac').read_bytes(), {**upload_headers, 'X-VachaCast-Metadata': encoded}, status=202)
             request('/admin/api/uploads', b'busy', upload_headers, status=409)
             second = done(flac_job)['track']
             assert second['artist'] == metadata['artist'] and second['title'] == metadata['title'] and second['album'] == metadata['album']
@@ -284,7 +284,7 @@ def main():
             request('/admin/api/playlists/'+other['id']+'/tracks',json.dumps({'revision':0,'ids':[second['id'],third['id']],'action':'move'}).encode(),playlist_headers,status=204)
             assert request('/admin/api/library?playlist='+other['id'])[0]['total']==2
             assert request('/admin/api/library?playlist=unassigned')[0]['total']==0
-            with sqlite3.connect(lab/'data/pomexa.sqlite3') as connection:
+            with sqlite3.connect(lab/'data/vachacast.sqlite3') as connection:
                 assert all(row[0]==first['id'] for row in connection.execute('SELECT track_id FROM queue'))
             request('/admin/api/playlists/'+other['id']+'/tracks',json.dumps({'revision':0,'ids':[first['id']],'action':'move'}).encode(),playlist_headers,status=409)
             request('/admin/api/playlists/'+other['id']+'/tracks',json.dumps({'revision':1,'ids':[first['id'],'0'*64],'action':'move'}).encode(),playlist_headers,status=409)
@@ -313,7 +313,7 @@ def main():
             assert 'media-src' in request('/admin')[1]['Content-Security-Policy']
             check('Authenticated preview supports exact-byte ranges and HEAD; anonymous access denied')
 
-            mutation = {'Content-Type': 'application/json', 'X-Pomexa-CSRF': csrf}
+            mutation = {'Content-Type': 'application/json', 'X-VachaCast-CSRF': csrf}
             edit = {'revision': detail['revision'], 'artist': 'Новая группа', 'title': '<img src=x> Edited', 'album': 'Новый альбом'}
             request(track_url, json.dumps(edit).encode(), {'Content-Type': 'application/json'}, status=403)
             request(track_url, json.dumps(edit).encode(), {**mutation, 'Origin': 'https://evil.invalid'}, status=403)
@@ -331,7 +331,7 @@ def main():
                     image = lab / ('new-cover.' + extension)
                     subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(fixtures / 'cover-0.png'), '-frames:v', '1', '-threads', '1', str(image)], check=True, capture_output=True)
                 current, _ = request(track_url)
-                replaced, _ = request(track_url + '/cover', image.read_bytes(), {**upload_headers, 'X-Pomexa-Revision': current['revision']})
+                replaced, _ = request(track_url + '/cover', image.read_bytes(), {**upload_headers, 'X-VachaCast-Revision': current['revision']})
                 assert replaced['track']['art'].endswith('.webp')
                 picture, _ = request(replaced['track']['art'])
                 assert replaced['track']['art'] == '/covers/' + hashlib.sha256(picture).hexdigest() + '.webp'
@@ -346,7 +346,7 @@ def main():
                         pixels.extend((255,0,0) if coordinate < 300 else (0,0,255) if coordinate >= 900 else (0,204,0))
                 subprocess.run(['ffmpeg','-nostdin','-v','error','-f','rawvideo','-pixel_format','rgb24','-video_size',f'{width}x{height}','-i','pipe:0','-frames:v','1',str(image)],input=bytes(pixels),check=True,capture_output=True)
                 current,_ = request(track_url)
-                replaced,_ = request(track_url+'/cover',image.read_bytes(),{**upload_headers,'X-Pomexa-Revision':current['revision']})
+                replaced,_ = request(track_url+'/cover',image.read_bytes(),{**upload_headers,'X-VachaCast-Revision':current['revision']})
                 normalized = lab/'data'/replaced['track']['art'].lstrip('/')
                 probe = json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(normalized)]))['streams'][0]
                 assert (probe['width'],probe['height']) == (600,600)
@@ -355,10 +355,10 @@ def main():
                 assert request(track_url)[0]['source_filename'] == original_name
                 current = replaced
             check('Filename survives editing; landscape and portrait covers crop the center to 600x600 rather than stretch or pad')
-            cover_headers = {**upload_headers, 'X-Pomexa-Revision': current['revision']}
+            cover_headers = {**upload_headers, 'X-VachaCast-Revision': current['revision']}
             request(track_url + '/cover', b'<svg xmlns="http://www.w3.org/2000/svg"/>', cover_headers, status=400)
             request(track_url + '/cover', cover.read_bytes(), cover_headers, status=400)
-            request(track_url + '/cover', (fixtures / 'cover-0.png').read_bytes(), {**cover_headers, 'X-Pomexa-Revision': 'stale'}, status=409)
+            request(track_url + '/cover', (fixtures / 'cover-0.png').read_bytes(), {**cover_headers, 'X-VachaCast-Revision': 'stale'}, status=409)
             removed, _ = request(track_url + '/cover/remove', json.dumps({'revision': current['revision']}).encode(), mutation)
             assert removed['track']['art'] == '/covers/fallback.svg' and stored.read_bytes() == mp3
             assert (lab / 'data' / previous_art.lstrip('/')).is_file()
@@ -375,18 +375,18 @@ def main():
             target_detail, _ = request(target_url)
             target_file = lab / 'data/library' / (target['id'] + '.mp3')
             original_target = target_file.read_bytes()
-            with sqlite3.connect(lab / 'data/pomexa.sqlite3') as connection:
+            with sqlite3.connect(lab / 'data/vachacast.sqlite3') as connection:
                 connection.execute('INSERT INTO queue(track_id) VALUES(?)', [target['id']])
             request(target_url + '/delete', json.dumps({'revision': target_detail['revision']}).encode(), mutation, status=204)
             request(target_url, status=404)
             request(target_url + '/audio', status=404)
             assert not target_file.exists()
             assert any(path.read_bytes() == original_target for path in (lab / 'data/trash').glob('*/audio.mp3'))
-            with sqlite3.connect(lab / 'data/pomexa.sqlite3') as connection:
+            with sqlite3.connect(lab / 'data/vachacast.sqlite3') as connection:
                 assert connection.execute('SELECT enabled FROM tracks WHERE id=?', [target['id']]).fetchone()[0] == -1
                 assert connection.execute('SELECT count(*) FROM queue WHERE track_id=?', [target['id']]).fetchone()[0] == 0
             restore_fields = base64.b64encode(json.dumps({'artist': target['artist'], 'title': target['title'], 'album': target['album']}).encode()).decode()
-            restored_job, _ = request('/admin/api/uploads', original_target, {**upload_headers, 'X-Pomexa-Metadata': restore_fields}, status=202)
+            restored_job, _ = request('/admin/api/uploads', original_target, {**upload_headers, 'X-VachaCast-Metadata': restore_fields}, status=202)
             restored = done(restored_job)['track']
             assert restored['id'] != target['id']
             assert (lab / 'data/library' / (restored['id'] + '.mp3')).read_bytes() == original_target
@@ -428,7 +428,7 @@ def main():
             wait_empty(lab / 'data/admin-upload')
             wait_empty(lab / 'data/incoming')
             sock = socket.create_connection(('127.0.0.1', port), timeout=3)
-            raw = f'POST /admin/api/uploads HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nCookie: {cookies}\r\nX-Pomexa-CSRF: {csrf}\r\nContent-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n0123456789abcdef\r\n'
+            raw = f'POST /admin/api/uploads HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nCookie: {cookies}\r\nX-VachaCast-CSRF: {csrf}\r\nContent-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n0123456789abcdef\r\n'
             sock.sendall(raw.encode()); time.sleep(.1); sock.close(); time.sleep(.2)
             wait_empty(lab / 'data/admin-upload')
             check('Failed and interrupted web uploads clean their temporary files')
@@ -449,8 +449,8 @@ def main():
                     assert time.monotonic() < deadline
                     time.sleep(.2)
             check('Real MP3 stream continues through imports; HLS health is fresh; source fixtures unchanged')
-            request('/admin/api/logout', b'', {'X-Pomexa-CSRF': 'wrong'}, status=403)
-            request('/admin/api/logout', b'', {'X-Pomexa-CSRF': csrf}, status=204)
+            request('/admin/api/logout', b'', {'X-VachaCast-CSRF': 'wrong'}, status=403)
+            request('/admin/api/logout', b'', {'X-VachaCast-CSRF': csrf}, status=204)
             request('/admin/api/library', status=401)
             request('/admin/api/uploads/' + job['id'], status=401)
             for _ in range(5):

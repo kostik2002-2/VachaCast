@@ -315,9 +315,7 @@ async fn cover(
     if let Some(r) = guard(&app, request.headers(), true) {
         return r;
     }
-    let Some(expected) = request
-        .headers()
-        .get("x-pomexa-revision")
+    let Some(expected) = crate::compat::header(request.headers(), "revision")
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned)
     else {

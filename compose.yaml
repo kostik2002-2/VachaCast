@@ -1,8 +1,7 @@
-# Laboratory example only. For a new VPS use docs/MANUAL-INSTALL.md and generated compose.json.
-name: pomexa-engine-test
+name: vachacast-development
 services:
   engine:
-    image: pomexa-engine:0.1.0-test
+    image: vachacast:0.5.1
     build:
       context: .
       dockerfile: Dockerfile.runtime
@@ -17,10 +16,10 @@ services:
     ports: ["127.0.0.1:18880:18880"]
     env_file: private/runtime.env
     environment:
-      POMEXA_BIND: "0.0.0.0:18880"
-      POMEXA_DATA: /data
-      POMEXA_SITE: /site
-      POMEXA_ICECAST: icecast:8000
+      VACHACAST_BIND: "0.0.0.0:18880"
+      VACHACAST_DATA: /data
+      VACHACAST_SITE: /site
+      VACHACAST_ICECAST: icecast:8000
       RUST_LOG: info
     volumes: ["./data:/data", "./site:/site:ro"]
     tmpfs: ["/tmp:size=16m,noexec,nosuid"]
@@ -37,7 +36,7 @@ services:
       driver: json-file
       options: { max-size: 5m, max-file: "3" }
   icecast:
-    image: pomexa-engine:0.1.0-test
+    image: vachacast:0.5.1
     user: "10001:10001"
     command: [icecast2, -c, /config/icecast.xml]
     restart: unless-stopped

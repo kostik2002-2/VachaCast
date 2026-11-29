@@ -95,10 +95,10 @@ class InstallerTests(unittest.TestCase):
                 self.archive(archive,name,kind)
                 with self.assertRaises(agent.InstallError):
                     agent.extract_runtime(archive,dest,hashlib.sha256(archive.read_bytes()).hexdigest())
-            self.archive(archive,"artifacts/pomexa-engine")
+            self.archive(archive,"artifacts/vachacast-engine")
             with self.assertRaises(agent.InstallError): agent.extract_runtime(archive,dest,"0"*64)
             agent.extract_runtime(archive,dest,hashlib.sha256(archive.read_bytes()).hexdigest())
-            self.assertTrue((dest/"artifacts/pomexa-engine").is_file())
+            self.assertTrue((dest/"artifacts/vachacast-engine").is_file())
             self.assertFalse((root/"escape").exists())
 
     def test_no_install_without_confirmation(self):

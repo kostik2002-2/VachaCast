@@ -10,7 +10,7 @@ def main():
   lab=Path(d);password=secrets.token_urlsafe(36)
   with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
   base=f'http://127.0.0.1:{port}'
-  env={**os.environ,'POMEXA_DATA':str(lab/'data'),'POMEXA_SITE':str(lab/'site'),'POMEXA_BIND':f'127.0.0.1:{port}','POMEXA_ICECAST':'127.0.0.1:1','POMEXA_ADMIN_PASSWORD':password,'POMEXA_ADMIN_SECURE_COOKIE':'false','POMEXA_SOURCE_PASSWORD':secrets.token_urlsafe(36)}
+  env={**os.environ,'VACHACAST_DATA':str(lab/'data'),'VACHACAST_SITE':str(lab/'site'),'VACHACAST_BIND':f'127.0.0.1:{port}','VACHACAST_ICECAST':'127.0.0.1:1','VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false','VACHACAST_SOURCE_PASSWORD':secrets.token_urlsafe(36)}
   jar=http.cookiejar.CookieJar();owner=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
   def req(path,body=None,status=200,headers=None,client=None):
    h={'content-type':'application/json'};h.update(headers or {})
@@ -27,12 +27,12 @@ def main():
    for _ in range(2):req('/admin/api/login',{'password':password},403,{'Origin':'https://evil.invalid'})
    req('/admin/api/login',{'password':'x'*257},400)
    next_password=secrets.token_urlsafe(36)
-   req('/admin/api/password',{'current_password':'[REDACTED_SECRET]','new_password':next_password,'confirmation':next_password},403,{'x-pomexa-csrf':csrf},client=owner)
+   req('/admin/api/password',{'current_password':'[REDACTED_SECRET]','new_password':next_password,'confirmation':next_password},403,{'x-vachacast-csrf':csrf},client=owner)
    for i in range(4):req('/admin/api/login',{'password':'[REDACTED_SECRET]'},401,{'X-Forwarded-For':f'192.0.2.{i+1}'})
    started=time.monotonic();value,h=req('/admin/api/login',{'password':password},429)
    seconds=int(h['Retry-After']);assert 59<=seconds<=60 and value['retry_after_seconds']==seconds
    assert 'Set-Cookie' not in h
-   req('/admin/api/password',{'current_password':password,'new_password':next_password,'confirmation':next_password},429,{'x-pomexa-csrf':csrf},client=owner)
+   req('/admin/api/password',{'current_password':password,'new_password':next_password,'confirmation':next_password},429,{'x-vachacast-csrf':csrf},client=owner)
    def burst(i):
     value,h=req('/admin/api/login',{'password':password if i%2 else '[REDACTED_SECRET]'},429,{'X-Forwarded-For':f'198.51.100.{i+1}'})
     return int(h['Retry-After'])

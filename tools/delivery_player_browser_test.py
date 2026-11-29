@@ -19,13 +19,13 @@ def main():
    def do_GET(self):
     path=self.path.split('?',1)[0];data=None;mime='application/octet-stream'
     if path=='/':data=HTML.encode();mime='text/html; charset=utf-8'
-    elif path=='/api/playback':data=json.dumps({'settings':{'mode':policy['mode'],'revision':policy['revision']},'delay_seconds':600 if policy['mode']=='hls' else 0,'mp3':'/listen/pomexa/radio.mp3','hls':'/hls/live.m3u8','published_hls_seconds':720.9795,'ready':policy['ready']}).encode();mime='application/json'
+    elif path=='/api/playback':data=json.dumps({'settings':{'mode':policy['mode'],'revision':policy['revision']},'delay_seconds':600 if policy['mode']=='hls' else 0,'mp3':'/listen/vachacast/radio.mp3','hls':'/hls/live.m3u8','published_hls_seconds':720.9795,'ready':policy['ready']}).encode();mime='application/json'
     elif path.startswith('/js/') and path.rsplit('/',1)[1] in ['hls.min.js','playback-view.js','segment-cache.js','stream-playback.js']:
      name=path.rsplit('/',1)[1];source=ROOT/('site/js/hls.min.js' if name=='hls.min.js' else 'tools/'+name);data=source.read_bytes();mime='application/javascript'
     elif path.startswith('/hls/') and '/' not in path[5:]:
      p=lab/path[5:]
      if p.exists():data=p.read_bytes();mime='application/vnd.apple.mpegurl' if p.suffix=='.m3u8' else 'audio/mpeg'
-    elif path=='/listen/pomexa/radio.mp3':counts['mp3']+=1;data=next(lab.glob('*.mp3')).read_bytes();mime='audio/mpeg'
+    elif path=='/listen/vachacast/radio.mp3':counts['mp3']+=1;data=next(lab.glob('*.mp3')).read_bytes();mime='audio/mpeg'
     if data is None:self.send_error(404);return
     self.send_response(200);self.send_header('Content-Type',mime);self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','no-store');self.end_headers()
     try:self.wfile.write(data)

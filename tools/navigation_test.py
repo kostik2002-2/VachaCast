@@ -18,10 +18,10 @@ def main():
         lab=Path(d);password=secrets.token_hex(24)
         with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
         base=f'http://127.0.0.1:{port}'
-        env={**os.environ,'POMEXA_DATA':str(lab/'data'),'POMEXA_SITE':str(lab/'site'),
-             'POMEXA_BIND':f'127.0.0.1:{port}','POMEXA_ICECAST':'127.0.0.1:1',
-             'POMEXA_ADMIN_PASSWORD':password,'POMEXA_ADMIN_SECURE_COOKIE':'false',
-             'POMEXA_SOURCE_PASSWORD':secrets.token_hex(24)}
+        env={**os.environ,'VACHACAST_DATA':str(lab/'data'),'VACHACAST_SITE':str(lab/'site'),
+             'VACHACAST_BIND':f'127.0.0.1:{port}','VACHACAST_ICECAST':'127.0.0.1:1',
+             'VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false',
+             'VACHACAST_SOURCE_PASSWORD':secrets.token_hex(24)}
         fixture=lab/'fixture.mp3'
         subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i','sine=duration=1',
                         '-ar','44100','-ac','2','-c:a','libmp3lame','-b:a','320k',str(fixture)],check=True)
@@ -51,7 +51,7 @@ def main():
             session=json.loads(req('/admin/api/login',{'password':password})[0])
             identity=json.loads(req('/admin/api/settings')[0])['settings']
             identity.update(name='Радио < & " тест',description='</head><script>bad()</script>')
-            req('/admin/api/settings',identity,headers={'content-type':'application/json','x-pomexa-csrf':session['csrf']})
+            req('/admin/api/settings',identity,headers={'content-type':'application/json','x-vachacast-csrf':session['csrf']})
             for path,workspace in paths:
                 raw,h=req(path);html=raw.decode();assert h['Cache-Control']=='no-store'
                 assert 'id="header-session-actions" class="header-session-actions" hidden' not in html
@@ -65,7 +65,7 @@ def main():
             for path in ['/admin/assets/shell.js','/admin/assets/shell.js?v=old']:
                 assert req(path,opener=anon)[1]['Cache-Control']=='no-cache'
             assert req('/admin/api/session')[1]['Cache-Control']=='no-store'
-            req('/admin/api/logout',{},headers={'x-pomexa-csrf':''},status=403)
+            req('/admin/api/logout',{},headers={'x-vachacast-csrf':''},status=403)
             report['checks'].append('HTTP: authenticated header/workspace bootstrap, safe Unicode/base64, protected303, API401/CSRF403, HTML/API no-store, fingerprinted immutable assets and ETag304')
             with sync_playwright() as pw:
                 browser=pw.chromium.launch(executable_path=str(a.executable.resolve()),headless=True,args=['--no-sandbox'])

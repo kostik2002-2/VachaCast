@@ -20,9 +20,9 @@ with tempfile.TemporaryDirectory(prefix='vachacast-audit-browser-') as folder:
  upstream=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=upstream.serve_forever,daemon=True).start()
  with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
  password=secrets.token_hex(24);cached=Path.home()/'.local/share/pomexa-build'
- env={**os.environ,'PATH':str(cached/'bin')+':'+os.environ['PATH'],'POMEXA_DATA':str(data),'POMEXA_SITE':str(root/'site'),'POMEXA_BIND':f'127.0.0.1:{port}','POMEXA_ICECAST':f'127.0.0.1:{upstream.server_port}','POMEXA_SOURCE_PASSWORD':secrets.token_hex(24),'POMEXA_ADMIN_PASSWORD':password,'POMEXA_ADMIN_SECURE_COOKIE':'false'}
+ env={**os.environ,'PATH':str(cached/'bin')+':'+os.environ['PATH'],'VACHACAST_DATA':str(data),'VACHACAST_SITE':str(root/'site'),'VACHACAST_BIND':f'127.0.0.1:{port}','VACHACAST_ICECAST':f'127.0.0.1:{upstream.server_port}','VACHACAST_SOURCE_PASSWORD':secrets.token_hex(24),'VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false'}
  subprocess.run([str(binary),'check'],env=env,check=True,capture_output=True)
- with sqlite3.connect(data/'pomexa.sqlite3') as db:
+ with sqlite3.connect(data/'vachacast.sqlite3') as db:
   for n in range(24):
    ident=f'{n+1000:064x}'
    db.execute('INSERT INTO tracks(id,artist,title,album,art,duration,path,audio_hash,metadata_hash,enabled) VALUES(?,?,?,?,?,?,?,?,?,0)',(ident,'Audit Band','Duplicate' if n<2 else f'Title {n:02}','Album','/covers/fallback.svg',30.,f'library/{ident}.mp3',ident,ident))

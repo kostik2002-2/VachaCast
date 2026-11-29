@@ -48,7 +48,7 @@ mod tests {
     use super::*;
 
     fn root() -> PathBuf {
-        std::env::temp_dir().join(format!("pomexa-media-{}", rand::random::<u64>()))
+        std::env::temp_dir().join(format!("vachacast-media-{}", rand::random::<u64>()))
     }
 
     fn add(db: &Db, n: u8, artist: &str, album: &str) -> Track {
@@ -176,7 +176,7 @@ mod tests {
             Err(e) => e,
         };
         assert!(error.to_string().contains("already used"));
-        let c = Connection::open(root.join("pomexa.sqlite3")).unwrap();
+        let c = Connection::open(root.join("vachacast.sqlite3")).unwrap();
         assert_eq!(
             c.query_row("SELECT name FROM playlists WHERE id='main'", [], |r| r
                 .get::<_, String>(

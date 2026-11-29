@@ -7,7 +7,7 @@ class ServerConfigTests(unittest.TestCase):
     def payload(self,root):
         (root/"artifacts").mkdir()
         data=b"synthetic-test-engine"
-        (root/"artifacts/pomexa-engine").write_bytes(data)
+        (root/"artifacts/vachacast-engine").write_bytes(data)
         (root/"Dockerfile.runtime").write_text("FROM scratch\n")
         (root/"starter-site").mkdir()
         (root/"starter-site/index.html").write_text("<!doctype html><title>Test</title>")
@@ -23,10 +23,10 @@ class ServerConfigTests(unittest.TestCase):
             config=json.loads((root/"compose.json").read_text(encoding="utf-8"))
             self.assertEqual(config["services"]["engine"]["ports"],["127.0.0.1:18880:18880"])
             self.assertEqual(config["services"]["engine"]["env_file"][0]["format"],"raw")
-            self.assertIn("POMEXA_HLS_SEGMENTS=120",(root/"private/runtime.env").read_text(encoding="utf-8"))
+            self.assertIn("VACHACAST_HLS_SEGMENTS=120",(root/"private/runtime.env").read_text(encoding="utf-8"))
             self.assertIn(value,(root/"private/runtime.env").read_text(encoding="utf-8"))
             self.assertNotIn(value,(root/"compose.json").read_text(encoding="utf-8"))
-            self.assertIn("POMEXA_ADMIN_SECURE_COOKIE=true",(root/"private/runtime.env").read_text(encoding="utf-8"))
+            self.assertIn("VACHACAST_ADMIN_SECURE_COOKIE=true",(root/"private/runtime.env").read_text(encoding="utf-8"))
             self.assertIn("!licenses/**",(root/".dockerignore").read_text(encoding="utf-8"))
             self.assertNotIn("!private",(root/".dockerignore").read_text(encoding="utf-8"))
             self.assertEqual((root/"site/index.html").read_bytes(),(root/"starter-site/index.html").read_bytes())

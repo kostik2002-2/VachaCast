@@ -16,12 +16,12 @@ def main():
    page.locator('#next-page').click();expect(page.locator('#tracks tr')).to_have_count(4)
    page.locator('#previous-page').click();expect(page.locator('#tracks tr')).to_have_count(20)
    page.locator('[data-playlist="duplicates"]').click();expect(page.locator('#tracks tr')).to_have_count(2)
-   csrf=ctx.request.get(base+'/admin/api/session').json()['csrf'];headers={'x-pomexa-csrf':csrf}
+   csrf=ctx.request.get(base+'/admin/api/session').json()['csrf'];headers={'x-vachacast-csrf':csrf}
    audio=ROOT/'private/xss.mp3'
    subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i','sine=frequency=612:duration=1','-ar','44100','-ac','2','-c:a','libmp3lame','-b:a','320k','-y',str(audio)],check=True,capture_output=True)
    attack='<img src=x onerror=window.__auditXss=1>'
    metadata=base64.b64encode(json.dumps({'artist':attack,'title':attack,'album':attack}).encode()).decode()
-   response=ctx.request.post(base+'/admin/api/uploads',headers={**headers,'content-type':'application/octet-stream','x-pomexa-metadata':metadata},data=audio.read_bytes());assert response.status==202
+   response=ctx.request.post(base+'/admin/api/uploads',headers={**headers,'content-type':'application/octet-stream','x-vachacast-metadata':metadata},data=audio.read_bytes());assert response.status==202
    job=response.json()['id'];deadline=time.monotonic()+40
    while True:
     value=ctx.request.get(base+'/admin/api/uploads/'+job).json()

@@ -140,7 +140,7 @@
       const cues=allCues(), cue=selectCue(cues,audio.currentTime);
       if(!cue && retained)return retained.snapshot;
       if(!cue && preview)return decorate(preview);
-      if(!cue)return {now_playing:{song:{id:'hls-pending',artist:'Radio Pomexa',title:'Ожидаем метаданные HLS',album:'',art:''},played_at:0,duration:0,elapsed:0},song_history:[],upcoming:[],is_online:false};
+      if(!cue)return {now_playing:{song:{id:'hls-pending',artist:'Радио',title:'Ожидаем метаданные HLS',album:'',art:''},played_at:0,duration:0,elapsed:0},song_history:[],upcoming:[],is_online:false};
       retained=null;
       const distinct=[];
       for(const e of cues)if(distinct.at(-1)?.play_id!==e.play_id)distinct.push(e);

@@ -365,7 +365,7 @@ impl Db {
 mod tests {
     use super::*;
     fn lab() -> (PathBuf, Db, String, String, Vec<Track>) {
-        let root = std::env::temp_dir().join(format!("pomexa-air-{}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!("vachacast-air-{}", rand::random::<u64>()));
         let db = Db::open(&root).unwrap();
         let jingles = db.create_playlist("Jingles").unwrap();
         let podcast = db.create_playlist("Podcast").unwrap();

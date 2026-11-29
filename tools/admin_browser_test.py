@@ -51,10 +51,10 @@ def main():
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
         password = secrets.token_hex(24)
-        env = {**os.environ, 'POMEXA_DATA': str(lab / 'data'), 'POMEXA_SITE': str(lab / 'site'),
-               'POMEXA_BIND': f'127.0.0.1:{port}', 'POMEXA_ICECAST': '127.0.0.1:1',
-               'POMEXA_SOURCE_PASSWORD': secrets.token_hex(24), 'POMEXA_ADMIN_PASSWORD': password,
-               'POMEXA_ADMIN_SECURE_COOKIE': 'false'}
+        env = {**os.environ, 'VACHACAST_DATA': str(lab / 'data'), 'VACHACAST_SITE': str(lab / 'site'),
+               'VACHACAST_BIND': f'127.0.0.1:{port}', 'VACHACAST_ICECAST': '127.0.0.1:1',
+               'VACHACAST_SOURCE_PASSWORD': secrets.token_hex(24), 'VACHACAST_ADMIN_PASSWORD': password,
+               'VACHACAST_ADMIN_SECURE_COOKIE': 'false'}
         log = (lab / 'engine.log').open('wb')
         engine = subprocess.Popen([str(args.binary.resolve()), 'serve'], env=env, cwd=ROOT, stdout=log, stderr=log)
         try:
@@ -94,7 +94,7 @@ def main():
                     page.locator('#workspace').wait_for(state='visible')
                     page.locator('#empty').filter(has_text='первый файл').wait_for()
                     cookies = browser.contexts[0].cookies()
-                    assert any(c['name'] == 'pomexa_admin' and c['httpOnly'] and c['sameSite'] == 'Strict' for c in cookies)
+                    assert any(c['name'] == 'vachacast_admin' and c['httpOnly'] and c['sameSite'] == 'Strict' for c in cookies)
                     report['checks'].append('Login form, wrong password, session cookie and empty library')
 
                     with page.expect_file_chooser() as chooser:
@@ -307,7 +307,7 @@ def main():
                     page.locator('#login-view').wait_for(state='visible')
                     page.reload(wait_until='domcontentloaded')
                     page.locator('#login-view').wait_for(state='visible')
-                    assert not [c for c in browser.contexts[0].cookies() if c['name'] == 'pomexa_admin']
+                    assert not [c for c in browser.contexts[0].cookies() if c['name'] == 'vachacast_admin']
                     assert not errors and not csp_errors and not external_requests, (errors, csp_errors, external_requests)
                     report['checks'].append('Desktop/mobile layout, session reload, logout and local-only resources')
                     report.update(passed=True, page_errors=errors, csp_errors=csp_errors, external_requests=external_requests)

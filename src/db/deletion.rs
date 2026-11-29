@@ -205,7 +205,7 @@ mod tests {
     }
     #[test]
     fn moves_are_exclusive_and_playlist_delete_preserves_the_playing_track_in_main() {
-        let root = std::env::temp_dir().join(format!("pomexa-delete-{}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!("vachacast-delete-{}", rand::random::<u64>()));
         let db = Db::open(&root).unwrap();
         let a = fixture(&db, 1);
         let b = fixture(&db, 2);
@@ -264,8 +264,10 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn failed_batch_restores_previously_moved_files_and_all_database_changes() {
-        let root =
-            std::env::temp_dir().join(format!("pomexa-delete-rollback-{}", rand::random::<u64>()));
+        let root = std::env::temp_dir().join(format!(
+            "vachacast-delete-rollback-{}",
+            rand::random::<u64>()
+        ));
         let db = Db::open(&root).unwrap();
         let a = fixture(&db, 1);
         let b = fixture(&db, 2);

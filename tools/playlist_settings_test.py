@@ -33,7 +33,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=ROOT/'private',prefix='playlist-settings-') as d:
         lab=Path(d); data=lab/'data';data.mkdir();password=secrets.token_hex(24); source_password=secrets.token_hex(24)
         http_port,ice_port=port(),port();base=f'http://127.0.0.1:{http_port}'
-        env={**os.environ,'POMEXA_DATA':str(data),'POMEXA_SITE':str(lab/'site'),'POMEXA_BIND':f'127.0.0.1:{http_port}','POMEXA_ICECAST':f'127.0.0.1:{ice_port}','POMEXA_SOURCE_PASSWORD':source_password,'POMEXA_ADMIN_PASSWORD':password,'POMEXA_ADMIN_SECURE_COOKIE':'false','RUST_LOG':'info'}
+        env={**os.environ,'VACHACAST_DATA':str(data),'VACHACAST_SITE':str(lab/'site'),'VACHACAST_BIND':f'127.0.0.1:{http_port}','VACHACAST_ICECAST':f'127.0.0.1:{ice_port}','VACHACAST_SOURCE_PASSWORD':source_password,'VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false','RUST_LOG':'info'}
         binary=args.binary.resolve();originals=[]
         for i in range(5):
             p=lab/f'{i}.mp3'; duration=2.0 if i<2 else .65
@@ -42,10 +42,10 @@ def main():
         # Same exact audio is now accepted under an independent upload ID.
         result=subprocess.run([str(binary),'import',str(originals[2])],env=env,capture_output=True,check=True)
         repeated=json.loads(result.stdout.strip().splitlines()[-1])
-        with sqlite3.connect(data/'pomexa.sqlite3') as c:
+        with sqlite3.connect(data/'vachacast.sqlite3') as c:
             c.execute('DELETE FROM track_sources WHERE track_id=?',(repeated['id'],));c.execute('DELETE FROM tracks WHERE id=?',(repeated['id'],))
         (data/'library'/f"{repeated['id']}.mp3").unlink()
-        with sqlite3.connect(data/'pomexa.sqlite3') as c:
+        with sqlite3.connect(data/'vachacast.sqlite3') as c:
             ids=[c.execute('SELECT track_id FROM track_sources WHERE filename=?',(p.name,)).fetchone()[0] for p in originals]
             for i in range(5):assert (data/'library'/f'{ids[i]}.mp3').read_bytes()==originals[i].read_bytes()
             c.executemany('INSERT INTO playlist_tracks VALUES(?,?)',[('main',i) for i in ids[:2]])
@@ -56,7 +56,7 @@ def main():
         jar=http.cookiejar.CookieJar();client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar));csrf=''
         def request(path,body=None,status=200,csrf_override=None):
             headers={'Content-Type':'application/json'}
-            if csrf_override is not False:headers['X-Pomexa-CSRF']=csrf_override or csrf
+            if csrf_override is not False:headers['X-VachaCast-CSRF']=csrf_override or csrf
             r=urllib.request.Request(base+path,None if body is None else json.dumps(body).encode(),headers)
             try:response=client.open(r,timeout=5)
             except urllib.error.HTTPError as e:response=e
@@ -76,7 +76,7 @@ def main():
                 except OSError:return None
             wait(ready);return p
         def rows(sql,*params):
-            with sqlite3.connect(data/'pomexa.sqlite3') as c:return c.execute(sql,params).fetchall()
+            with sqlite3.connect(data/'vachacast.sqlite3') as c:return c.execute(sql,params).fetchall()
         def plays():return rows('SELECT p.id,p.track_id,p.started,p.ended,p.status,o.kind FROM plays p JOIN play_origins o ON o.play_id=p.id ORDER BY p.id')
         def settings(id,**changes):
             s=request('/admin/api/playlists/'+id+'/settings')['settings'];s.update(changes);request('/admin/api/playlists/'+id+'/settings',s,204);return s
@@ -166,7 +166,7 @@ def main():
                 def empty(route):route.fulfill(json={**saved,'current':None,'history':[],'upcoming':[],'is_online':False})
                 page.route('**/admin/api/air',empty);expect(page.locator('#air-current-title')).to_have_text('Сейчас ничего не играет');expect(page.locator('#air-history-empty')).to_be_visible();expect(page.locator('#air-upcoming-empty')).to_be_visible()
                 page.unroute('**/admin/api/air',empty)
-                csrf_browser=context.request.get(base+'/admin/api/session').json()['csrf'];logout=context.request.post(base+'/admin/api/logout',data={},headers={'X-Pomexa-CSRF':csrf_browser});assert logout.status==204
+                csrf_browser=context.request.get(base+'/admin/api/session').json()['csrf'];logout=context.request.post(base+'/admin/api/logout',data={},headers={'X-VachaCast-CSRF':csrf_browser});assert logout.status==204
                 expect(page.locator('#air-login')).to_be_visible();assert page.locator('#air-player').evaluate('(a)=>a.paused && !a.getAttribute("src")')
                 assert not errors,errors
                 report['checks'].append('Air header navigation, 10 history/10 upcoming including inserted items, native MP3 playback survives refresh, 1440/390/320 layout, stale-data and empty states, session expiry stops audio, no reordering controls or JS errors')

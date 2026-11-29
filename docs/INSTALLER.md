@@ -7,8 +7,8 @@
 
 Для пользователя: `VachaCast-Setup.exe` из проверенного GitHub Release проекта и
 соответствующий SHA-256. Python, Rust и Docker на компьютере пользователя не нужны.
-Скачать: https://github.com/kostik2002-2/VachaCast/releases/tag/v0.5.0 .
-Windows-мастер 0.4.1 устанавливает движок 0.5.0.
+Скачать: https://github.com/kostik2002-2/VachaCast/releases/tag/v0.5.1 .
+Windows-мастер 0.4.2 устанавливает движок 0.5.1.
 Локальная кандидатная сборка создаётся в `artifacts/VachaCast-Setup/`.
 У EXE пока нет подписи Authenticode; проверяйте происхождение и контрольную сумму.
 
@@ -36,7 +36,7 @@ Bootstrap-тема ttkbootstrap (это не HTML-страница). Устан�
 длинное содержимое прокручивается; навигация остаётся внизу. Кнопка «Назад» видна
 только там, где доступен возврат.
 
-## Простая установка 0.4.1: только сервер и домен
+## Простая установка 0.4.2: только сервер и домен
 
 Дважды щёлкните EXE. По умолчанию открыт короткий мастер новой установки:
 
@@ -210,7 +210,7 @@ python -m pip install -r installer/requirements-build.txt
 python installer/test_installer.py
 python installer/test_ssh.py
 python installer/test_site_support.py
-python installer/build.py --binary path/to/pomexa-engine --licenses path/to/rust-licenses
+python installer/build.py --binary path/to/vachacast-engine --licenses path/to/rust-licenses
 ```
 Зависимости GUI и лицензии встраиваются; установщик работает без Python у пользователя.
 Сборка не публикует release и не подключается к станции.

@@ -1,9 +1,9 @@
 [package]
-name = "pomexa-engine"
-version = "0.5.0"
+name = "vachacast-engine"
+version = "0.5.1"
 edition = "2024"
 license = "MIT"
-description = "Small experimental radio automation engine"
+description = "VachaCast radio automation engine"
 
 [dependencies]
 anyhow = "1"
