@@ -1,0 +1,126 @@
+{
+  "date": "2026-11-27",
+  "stage": "candidate_not_deployed",
+  "version": "0.2.0",
+  "schema": 6,
+  "rust_unit_tests": 37,
+  "clippy_warnings": 0,
+  "settings_http_browser": 5,
+  "legacy_http_audio_groups": 19,
+  "pause_audio_browser_groups": 4,
+  "exact_source_frames": 920,
+  "source_mp3_unchanged": true,
+  "comet": {
+    "passed": true,
+    "browser": "Comet",
+    "disposable_wsl_fixture": true,
+    "views": [
+      {
+        "page": "/admin/settings",
+        "width": 1440,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/settings",
+        "width": 390,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/settings",
+        "width": 320,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/about",
+        "width": 1440,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/about",
+        "width": 390,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/about",
+        "width": 320,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin",
+        "width": 1440,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin",
+        "width": 390,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin",
+        "width": 320,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/air",
+        "width": 1440,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/air",
+        "width": 390,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/air",
+        "width": 320,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/tracks/",
+        "width": 1440,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/tracks/",
+        "width": 390,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/tracks/",
+        "width": 320,
+        "sticky": true,
+        "no_overflow": true
+      }
+    ],
+    "browser_version": "157.0.8103.51",
+    "settings_save_reload": true,
+    "backup_integrity": true,
+    "password_change_relogin_logout": true,
+    "logo_favicon": true,
+    "errors": [],
+    "csp_errors": []
+  },
+  "limitations": [
+    "Transitions remain MP3 frame copy; no crossfade or gain",
+    "Timezone remains Europe/Moscow; no configurable repeat time windows",
+    "Backup downloads only metadata/settings database, without audio/artwork/env/site",
+    "No automatic backup/retention or browser restore",
+    "Candidate only; isolated VPS and public station not updated",
+    "One Comet attempt did not observe save feedback despite persisted values; subsequent full run passed; cause not established",
+    "Comet verifier initially failed to remove its downloaded test database due to an open SQLite handle; test cleanup was corrected"
+  ]
+}

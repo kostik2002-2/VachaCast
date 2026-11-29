@@ -1,0 +1,180 @@
+{
+  "playlist-settings-test.json": {
+    "passed": true,
+    "checks": [
+      "Five real MP3 imports retain source bytes; three different one-name jingles accepted; exact audio duplicate rejected",
+      "Read-only ten-item Air forecast including random jingles matches the next ten real starts",
+      "Real interval inserts after two completed main tracks; inserted tracks excluded; shuffled ID cycles persist across engine restart",
+      "Exact-date one-shot waits for current track completion and is consumed once",
+      "Interrupt switches at a complete MP3 batch within 0.5 seconds in the lab; restart does not replay a consumed event",
+      "Settings modal rename, Moscow timezone roundtrip, date/mode controls, saved message, locked pending and two-second close at 1440/390/320px; no JS errors",
+      "Air header navigation, 10 history/10 upcoming including inserted items, native MP3 playback survives refresh, 1440/390/320 layout, stale-data and empty states, session expiry stops audio, no reordering controls or JS errors",
+      "Every captured HLS MPEG frame matches an original source frame; concatenated streams decode with FFmpeg -xerror across interval and interrupt transitions"
+    ],
+    "modal_delay_seconds": 2.301,
+    "frame_count": 1380
+  },
+  "admin-integration.json": {
+    "passed": true,
+    "checks": [
+      "Administration disabled when no password is configured",
+      "Owner login, cookies, CSP, closed library and static asset allowlist",
+      "CSRF, cross-origin upload, metadata, content-type and size rejection",
+      "MP3 upload imported without changing any file bytes",
+      "Default playlist exists; fresh uploads remain unassigned and off air; assignment requires owner CSRF and valid input",
+      "FLAC conversion, supplied metadata, Unicode search and single-import concurrency",
+      "Duplicate, wrong bitrate, VBR, truncated and non-audio files rejected",
+      "Uploaded playlists cannot fetch network URLs; oversized embedded artwork is rejected",
+      "Untagged MP3 imports with placeholders, no artwork and no audio rewrite",
+      "Exclusive moves remove old assignments and queue entries; stale/mixed-invalid batches stay atomic; audio stays unchanged",
+      "Authenticated preview supports exact-byte ranges and HEAD; anonymous access denied",
+      "Metadata edit preserves audio, rejects empty fields, stale versions and cross-origin/CSRF requests",
+      "Filename survives editing; landscape and portrait covers crop the center to 600x600 rather than stretch or pad",
+      "JPEG/PNG/WebP covers are normalized, versioned and removable; SVG, oversized dimensions and stale edits rejected",
+      "Playing-track protection, queue removal, recoverable trash and re-upload of a deleted track",
+      "Bulk deletion requires auth/CSRF and current revisions; playlist deletion keeps on-air audio in main without interrupting playback and trashes other tracks",
+      "Failed and interrupted web uploads clean their temporary files",
+      "Real MP3 stream continues through imports; HLS health is fresh; source fixtures unchanged",
+      "Logout invalidates access and repeated failed logins are throttled"
+    ],
+    "imported_tracks": 3,
+    "mp3_source_bytes_unchanged": true,
+    "original_fixtures_unchanged": true,
+    "stream_bytes_observed": 229376,
+    "stream_errors": []
+  },
+  "playlists-browser.json": {
+    "passed": true,
+    "checks": [
+      "Search retains focus during slow typing across debounce refreshes, whole-string insertion and mid-word caret position",
+      "Menu replaces selector/icon; create modal validates, cancels, locks pending, retains duplicate error and closes about2000ms after success",
+      "Stable loading box and reduced-motion support; success stays inside modal for about2000ms; one request per choice; MP3 bytes unchanged",
+      "Global search opens all tracks; playlist column links open the destination and clear search",
+      "Cancel/confirm playlist deletion; on-air song remains playing and moves to main; all other tracks trashed",
+      "Main delete/clear forbidden by UI and API; bulk delete skips on-air song; no selected counter or album/time columns",
+      "Only-main disabled; Escape cancel/error retained/pending locked; modal/table layout at 1440/390/320; header transfer left of trash, no JS/CSP/external errors"
+    ],
+    "views": [
+      {
+        "name": "desktop",
+        "width": 1440,
+        "no_overflow": true
+      },
+      {
+        "name": "mobile",
+        "width": 390,
+        "no_overflow": true
+      },
+      {
+        "name": "narrow",
+        "width": 320,
+        "no_overflow": true
+      }
+    ],
+    "browser_version": "158.0.8127.0",
+    "page_errors": [],
+    "csp_errors": [],
+    "external_requests": [],
+    "success_delays_ms": [
+      2002.9000000001397,
+      2002.6000000000931,
+      2002.2000000001863
+    ],
+    "create_success_delays_ms": [
+      2002
+    ],
+    "create_cancel_validation_error_and_lock_passed": true,
+    "playlist_menu_passed": true,
+    "loading_box_stable": true,
+    "reduced_motion_supported": true
+  },
+  "library-order-integration.json": {
+    "passed": true,
+    "fixture_tracks": 120,
+    "global_pages": 3,
+    "checks": [
+      {
+        "playlist": "all",
+        "search": false,
+        "tracks": 120
+      },
+      {
+        "playlist": "all",
+        "search": true,
+        "tracks": 120
+      },
+      {
+        "playlist": "main",
+        "search": false,
+        "tracks": 40
+      },
+      {
+        "playlist": "main",
+        "search": true,
+        "tracks": 40
+      },
+      {
+        "playlist": "sort-test",
+        "search": false,
+        "tracks": 40
+      },
+      {
+        "playlist": "sort-test",
+        "search": true,
+        "tracks": 40
+      },
+      {
+        "playlist": "unassigned",
+        "search": false,
+        "tracks": 40
+      },
+      {
+        "playlist": "unassigned",
+        "search": true,
+        "tracks": 40
+      }
+    ],
+    "stable_no_duplicates_or_omissions": true,
+    "track_records_unchanged": true,
+    "fixtures_disabled_no_audio_played": true,
+    "global_stats_stable_across_filters": true,
+    "legacy_main_renamed_once": true
+  },
+  "comet": {
+    "passed": true,
+    "browser": "Comet",
+    "views": [
+      {
+        "width": 1440,
+        "no_overflow": true,
+        "two_columns": true
+      },
+      {
+        "width": 390,
+        "no_overflow": true,
+        "two_columns": false
+      },
+      {
+        "width": 320,
+        "no_overflow": true,
+        "two_columns": false
+      }
+    ],
+    "native_play_start_seconds": 7.391,
+    "browser_version": "157.0.8103.51",
+    "history_count": 10,
+    "upcoming_count": 10,
+    "actual_insertions_in_history": 2,
+    "actual_insertions_upcoming": 2,
+    "native_mp3_played": true,
+    "audio_preserved_across_refresh": true,
+    "header_library_air_editor_navigation": true,
+    "stale_data_warning": true,
+    "no_reorder_controls": true,
+    "no_mutation_posts": true,
+    "owner_catalog_and_playlists_unchanged": true,
+    "no_external_requests": true,
+    "page_errors": [],
+    "csp_errors": []
+  }
+}

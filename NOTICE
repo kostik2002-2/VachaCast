@@ -1,0 +1,57 @@
+VachaCast — third-party notices
+
+Original VachaCast source code: Copyright (c) 2026 Konstantin Piunov, MIT.
+See LICENSE. Third-party code, fonts, libraries and executables retain their own terms.
+
+Rust engine
+-----------
+Cargo.lock pins dependency versions and checksums. The release archive contains
+licenses/inventory.json and the dependency license/attribution materials for all
+154 locked registry packages (421 files). The license directory is also copied
+into /usr/share/doc/pomexa-engine/dependencies when building the server image.
+The bundled SQLite library is public domain; the Rust SQLite wrappers have their
+own licenses. See the corresponding libsqlite3-sys/rusqlite materials.
+Dependency metadata: docs/DEPENDENCIES.json. This metadata is not a substitute
+for the complete license texts included with the binary.
+
+Embedded web assets
+-------------------
+Bootstrap 5.3.8 CSS: MIT, admin/vendor/bootstrap.LICENSE.
+Bootstrap Icons SVGs: MIT, admin/vendor/bootstrap-icons.LICENSE.
+hls.js 1.6.19: Apache-2.0, admin/vendor/hls.LICENSE.
+Sources: https://github.com/twbs/bootstrap/tree/v5.3.8
+         https://github.com/twbs/icons
+         https://github.com/video-dev/hls.js/tree/v1.6.19
+The server binary embeds the administration assets. The generic starter site
+also includes hls.js and its license. All original notices are retained.
+
+Windows installer
+-----------------
+Python, Tcl/Tk, Paramiko, cryptography, bcrypt, PyNaCl, cffi, pycparser,
+PyInstaller, ttkbootstrap and Pillow have separate licenses. Complete collected
+license files and exact installed version metadata are in installer-licenses/
+in the Windows release ZIP and inside the executable. PyInstaller's bootloader
+exception applies under its distributed license; the application source remains MIT.
+The GUI uses ttkbootstrap 1.20.4; image conversion uses Pillow 11.3.0.
+
+Server packages
+---------------
+No Docker/OCI images, FFmpeg binaries, Icecast binaries or Debian package
+archives are distributed as VachaCast release assets. The server Dockerfile is
+built on the user's server and downloads Debian packages from their repositories.
+FFmpeg licensing depends on the actual configured build and linked libraries;
+Icecast and other packages retain their own copyright files in /usr/share/doc.
+Caddy is downloaded separately from its official container image.
+Sources: https://ffmpeg.org/legal.html
+         https://icecast.org/docs/icecast-latest/
+         https://www.debian.org/legal/licenses/
+If you redistribute a complete runtime image, perform a separate review of its
+actual packages and corresponding-source obligations before publishing it.
+
+Brand and private station data
+------------------------------
+Engine brand PNG files in admin/brand were generated for this project with
+OpenAI image generation on 2026-11-27. They are separate from any station artwork.
+No trademark-clearance or exclusivity claim is made.
+Music, album artwork, station websites, databases, credentials, private reports
+and runtime configuration are not included in the public release.

@@ -1,0 +1,122 @@
+{
+  "passed": true,
+  "actual_realtime_hls_warmup_seconds": 606.8244630000004,
+  "session_csrf_origin_guards": true,
+  "cas_conflict": true,
+  "interrupt_offset_seconds": 599.9219853878021,
+  "after_end_offset_rule": true,
+  "nominal_dates_preserved": true,
+  "played_events_not_rearmed": true,
+  "near_cutover_rejected": true,
+  "cold_hls_not_ready": true,
+  "backup_schema8": true,
+  "originals_unchanged": true,
+  "hls_decode": true,
+  "rust_tests": 48,
+  "fmt": true,
+  "clippy_warnings_denied": true,
+  "version": "0.4.0",
+  "schema": 8,
+  "binary_sha256": "a04264c4f41afcb7d37e42465851aa00ec16fed8acd720044e0210842a3aefba",
+  "source_commit": "f830b92",
+  "synthetic_browser": {
+    "passed": true,
+    "browser_version": "157.0.8103.51",
+    "no_selector": true,
+    "mp3_playback": true,
+    "cold_hls_waits": true,
+    "no_silent_mp3_fallback": true,
+    "hls_playback": true,
+    "target_delay_seconds": 600,
+    "measured": {
+      "time": 122.123424,
+      "edge": 720.9795611269841,
+      "lag": 598.8561371269841,
+      "reserve": 598.862870126984,
+      "bytes": 28860089
+    },
+    "compressed_reserve": true,
+    "stopped_player_does_not_autoplay": true,
+    "policy_changes": true,
+    "unsupported_browser_error": true,
+    "errors": []
+  },
+  "installed_browser": {
+    "passed": true,
+    "browser": "Comet",
+    "hls_saved_and_site_automatically_switched": true,
+    "browser_version": "157.0.8103.51",
+    "owner_data_and_rules_unchanged": true,
+    "default_restored": "mp3",
+    "no_site_selector": true,
+    "site_ready": true,
+    "source_matches": true,
+    "widths": [
+      1440,
+      768,
+      390,
+      320
+    ],
+    "errors": []
+  },
+  "installation": {
+    "deployed": true,
+    "version": "0.4.0",
+    "schema": 8,
+    "source_commit": "f830b92d32be6c8c3eb3e4f66c5011db489d9c3c",
+    "binary_sha256": "a04264c4f41afcb7d37e42465851aa00ec16fed8acd720044e0210842a3aefba",
+    "old_tables_preserved": 14,
+    "prior_track_rows": 45,
+    "settings_and_credentials_preserved": true,
+    "broadcast_preserved": true,
+    "public_station_unchanged": true,
+    "other_containers_unchanged": true,
+    "audio_covers_trash_unchanged": true,
+    "only_requested_player_files_changed": true,
+    "audio_canary": {
+      "passed": true,
+      "synthetic_tracks": 2,
+      "starts": 14,
+      "intervals": [
+        3.001885414123535,
+        3.000042200088501,
+        2.9998981952667236,
+        3.000094413757324,
+        2.9996654987335205
+      ],
+      "modes": [
+        {
+          "seconds": 3,
+          "intervals": [
+            3.001885414123535,
+            3.000042200088501,
+            2.9998981952667236,
+            3.000094413757324,
+            2.9996654987335205
+          ]
+        },
+        {
+          "seconds": 1,
+          "intervals": [
+            4.996781349182129,
+            5.000542163848877
+          ]
+        },
+        {
+          "seconds": 2,
+          "intervals": [
+            4.000265598297119,
+            3.9998040199279785
+          ]
+        }
+      ],
+      "memory_limit_mib": 256,
+      "cpu_limit": 0.5,
+      "pids_limit": 64,
+      "hls_decode": true,
+      "originals_unchanged": true,
+      "retry_errors": 0
+    }
+  },
+  "controller_sha256": "4c33bca5bfcee5183e0f29ea91dcb996c63fc9bf5dc95a55803e4fa62990f37d"
+}

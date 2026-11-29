@@ -1,0 +1,635 @@
+{
+  "date": "2026-11-28",
+  "public_station_changed": false,
+  "baseline_head": "0204eb227062215a60375008a9dd1c0cdc02266f",
+  "baseline_archive_verified": true,
+  "baseline_archive_sha256": "76387297d0a6097f80121d9153e867a1e7409dcf14e5303d64514eca31002c2e",
+  "initial_sizes": {
+    "artifacts": {
+      "files": 81,
+      "bytes": 272078459
+    },
+    "private": {
+      "files": 1032,
+      "bytes": 470743519
+    },
+    "site": {
+      "files": 26,
+      "bytes": 3689604
+    },
+    "tools": {
+      "files": 55,
+      "bytes": 501462
+    },
+    "data": {
+      "files": 0,
+      "bytes": 0
+    }
+  },
+  "build": {
+    "phase": "after2",
+    "checks": [
+      {
+        "args": [
+          "fmt",
+          "--check"
+        ],
+        "exit": 0
+      },
+      {
+        "args": [
+          "test",
+          "--target",
+          "x86_64-unknown-linux-musl",
+          "--locked",
+          "--offline"
+        ],
+        "exit": 0
+      },
+      {
+        "args": [
+          "clippy",
+          "--target",
+          "x86_64-unknown-linux-musl",
+          "--locked",
+          "--offline",
+          "--all-targets",
+          "--",
+          "-D",
+          "warnings"
+        ],
+        "exit": 0
+      },
+      {
+        "args": [
+          "build",
+          "--target",
+          "x86_64-unknown-linux-musl",
+          "--release",
+          "--locked",
+          "--offline"
+        ],
+        "exit": 0
+      }
+    ],
+    "binary_sha256": "88692b4c1e456b1871eb1e22e5d43fa37e611119388cc106fc250992d108c9fb"
+  },
+  "runtime_before": {
+    "phase": "before",
+    "catalog_size": 10000,
+    "http_concurrency": 1,
+    "public_station_contacted": false,
+    "db_integrity_before": true,
+    "static_status": {
+      ".env": 200,
+      "%2eenv": 200,
+      ".git/config": 200,
+      "station.sqlite3": 200,
+      "backup.sql": 200,
+      "nested/.env": 200
+    },
+    "latency": {
+      "/api/nowplaying": {
+        "samples": 30,
+        "median_ms": 11.507,
+        "p95_ms": 14.111,
+        "max_ms": 14.567
+      },
+      "/api/status": {
+        "samples": 30,
+        "median_ms": 11.808,
+        "p95_ms": 13.001,
+        "max_ms": 13.226
+      },
+      "/api/history": {
+        "samples": 30,
+        "median_ms": 11.601,
+        "p95_ms": 12.84,
+        "max_ms": 14.436
+      },
+      "/admin/api/library?page=0": {
+        "samples": 30,
+        "median_ms": 23.265,
+        "p95_ms": 25.405,
+        "max_ms": 25.954
+      },
+      "/admin/api/tracks/000000000000000000000000000000000000000000000000000000000000270f": {
+        "samples": 30,
+        "median_ms": 9.639,
+        "p95_ms": 10.568,
+        "max_ms": 10.59
+      }
+    },
+    "idle": {
+      "duration_seconds": 2.0,
+      "cpu_one_core_percent": 0.0,
+      "rss_kib": 8152
+    },
+    "auth_burst": {
+      "api_playback": {
+        "samples": 49,
+        "median_ms": 0.579,
+        "p95_ms": 51.555,
+        "max_ms": 104.881
+      },
+      "login_statuses": [
+        [
+          429,
+          429,
+          429,
+          200,
+          200,
+          200
+        ],
+        [
+          200,
+          429,
+          200,
+          200,
+          429,
+          429
+        ],
+        [
+          200,
+          200,
+          429,
+          200,
+          429,
+          200
+        ],
+        [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ]
+      ]
+    },
+    "query_plans": {
+      "membership_by_track": [
+        [
+          2,
+          0,
+          0,
+          "SCAN playlist_tracks"
+        ]
+      ]
+    },
+    "foreign_key_check_ok": true,
+    "backup_restored_in_isolation": true
+  },
+  "runtime_after": {
+    "phase": "after",
+    "catalog_size": 10000,
+    "http_concurrency": 1,
+    "public_station_contacted": false,
+    "db_integrity_before": true,
+    "static_status": {
+      ".env": 404,
+      "%2eenv": 404,
+      ".git/config": 404,
+      "station.sqlite3": 404,
+      "backup.sql": 404,
+      "nested/.env": 404
+    },
+    "latency": {
+      "/api/nowplaying": {
+        "samples": 30,
+        "median_ms": 0.77,
+        "p95_ms": 1.09,
+        "max_ms": 1.102
+      },
+      "/api/status": {
+        "samples": 30,
+        "median_ms": 0.759,
+        "p95_ms": 1.057,
+        "max_ms": 1.363
+      },
+      "/api/history": {
+        "samples": 30,
+        "median_ms": 0.808,
+        "p95_ms": 1.307,
+        "max_ms": 1.672
+      },
+      "/admin/api/library?page=0": {
+        "samples": 30,
+        "median_ms": 26.936,
+        "p95_ms": 33.81,
+        "max_ms": 34.036
+      },
+      "/admin/api/tracks/000000000000000000000000000000000000000000000000000000000000270f": {
+        "samples": 30,
+        "median_ms": 0.325,
+        "p95_ms": 0.466,
+        "max_ms": 0.498
+      }
+    },
+    "idle": {
+      "duration_seconds": 2.0,
+      "cpu_one_core_percent": 0.0,
+      "rss_kib": 8268
+    },
+    "auth_burst": {
+      "api_playback": {
+        "samples": 117,
+        "median_ms": 0.648,
+        "p95_ms": 1.018,
+        "max_ms": 1.334
+      },
+      "login_statuses": [
+        [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ],
+        [
+          429,
+          429,
+          429,
+          429,
+          429,
+          429
+        ],
+        [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ],
+        [
+          429,
+          429,
+          429,
+          429,
+          429,
+          429
+        ]
+      ]
+    },
+    "query_plans": {
+      "membership_by_track": [
+        [
+          2,
+          0,
+          0,
+          "SCAN playlist_tracks"
+        ]
+      ]
+    },
+    "foreign_key_check_ok": true,
+    "backup_restored_in_isolation": true
+  },
+  "source_verification": {
+    "tested_sources_match": true,
+    "source_files_compared": 33,
+    "invalid_config_does_not_open_db_or_erase_hls": true,
+    "binary_sha256": "88692b4c1e456b1871eb1e22e5d43fa37e611119388cc106fc250992d108c9fb"
+  },
+  "regressions": [
+    {
+      "name": "audit_runtime",
+      "exit": 0
+    },
+    {
+      "name": "admin_integration_test",
+      "exit": 0
+    },
+    {
+      "name": "duplicates_test",
+      "exit": 0
+    },
+    {
+      "name": "library_order_integration_test",
+      "exit": 0
+    },
+    {
+      "name": "listener_statistics_test",
+      "exit": 0
+    },
+    {
+      "name": "gallery_api_test",
+      "exit": 0
+    },
+    {
+      "name": "delivery_integration_test",
+      "exit": 0
+    }
+  ],
+  "dependencies": {
+    "source": "https://api.osv.dev/v1/querybatch",
+    "packages_queried": 154,
+    "findings": [],
+    "complete": true
+  },
+  "broadcast_resources": {
+    "sample_seconds": 5.000416679999944,
+    "cpu_one_core_percent": 0.39996666837772854,
+    "before": {
+      "ticks": 113,
+      "rss_kib": 6764,
+      "fds": 14,
+      "threads": 4,
+      "read_bytes": 0,
+      "write_bytes": 19099648
+    },
+    "after": {
+      "ticks": 115,
+      "rss_kib": 6520,
+      "fds": 14,
+      "threads": 4,
+      "read_bytes": 0,
+      "write_bytes": 19410944
+    },
+    "hls_files": 68,
+    "hls_bytes": 16159675,
+    "hls_window_seconds": 402.546921,
+    "test_catalog": {
+      "tracks": 3,
+      "plays": 43,
+      "queue": 12,
+      "playlist_tracks": 3
+    },
+    "db": {
+      "integrity": "ok",
+      "foreign_keys_ok": true
+    }
+  },
+  "delivery": {
+    "passed": true,
+    "actual_realtime_hls_warmup_seconds": 606.8244630000004,
+    "session_csrf_origin_guards": true,
+    "cas_conflict": true,
+    "interrupt_offset_seconds": 599.8183290958405,
+    "after_end_offset_rule": true,
+    "nominal_dates_preserved": true,
+    "played_events_not_rearmed": true,
+    "near_cutover_rejected": true,
+    "cold_hls_not_ready": true,
+    "backup_schema10": true,
+    "originals_unchanged": true,
+    "hls_decode": true
+  },
+  "chrome_monitor": {
+    "passed": true,
+    "browser_version": "158.0.8127.38",
+    "actual_mp3_and_hls_audio": true,
+    "hls_delay_seconds": 599.9788957232055,
+    "switch_on_right_in_gray_bar": true,
+    "no_station_mutations": true,
+    "owner_monitor_excluded_from_statistics": true,
+    "selection_persists_locally": true,
+    "second_browser_defaults_mp3": true,
+    "paused_switch_does_not_autoplay": true,
+    "cold_hls_waits_and_recovers": true,
+    "rapid_switch_cancels_stale_load": true,
+    "protected_routes_and_logout": true,
+    "widths": [
+      1440,
+      768,
+      390,
+      320
+    ],
+    "errors": []
+  },
+  "chrome_site": {
+    "passed": true,
+    "cold_hls_waits_for_all_five_images": true,
+    "slow_artwork_keeps_splash": true,
+    "startup_failure_retry": true,
+    "browser_version": "158.0.8127.38",
+    "actual_site_button": true,
+    "mp3_stopped_gallery_preserved": true,
+    "hls_stopped_gallery_preserved": true,
+    "all_five_covers_decoded": true,
+    "title_and_progress_preserved": true,
+    "hls_audio_and_prefetch_released": true,
+    "stop_over_poll_interval": true,
+    "resume_tracks_refresh": true,
+    "offline_stopped_gallery_preserved": true,
+    "repeated_stop_resume": true,
+    "explicit_cleanup_revokes_urls": true,
+    "widths": [
+      1440,
+      390
+    ],
+    "errors": []
+  },
+  "browser_security": {
+    "passed": true,
+    "pagination": [
+      20,
+      4
+    ],
+    "duplicates": 2,
+    "uploaded_metadata_xss_inert": true,
+    "station_name_xss_inert": true,
+    "csrf_and_origin_rejected": true,
+    "no_cors_grant": true,
+    "logout": true,
+    "throttle_real_expiration": true,
+    "browser_version": "158.0.8127.38"
+  },
+  "removed_cache": {
+    "creator": "CPython import cache",
+    "users": "Python import optimization only; matching .py sources retained",
+    "rollback_verified": true,
+    "count": 36,
+    "removed_bytes": 339851,
+    "files": [
+      {
+        "path": "tools/__pycache__/admin_browser_test.cpython-310.pyc",
+        "bytes": 16331,
+        "sha256": "bdae048ac2d4f33e44c3521ec71dd2dfe94d53c0318dcd022c52a80cc338d58d"
+      },
+      {
+        "path": "tools/__pycache__/admin_integration_test.cpython-310.pyc",
+        "bytes": 23189,
+        "sha256": "37d20d270e3080b59e7e3d7315aaa5143916232c017af474e4fb150ebf0f120f"
+      },
+      {
+        "path": "tools/__pycache__/air_monitor_browser_test.cpython-310.pyc",
+        "bytes": 7876,
+        "sha256": "7f187a2eca4ded5a23a3aaaf2ae538c1a801b5fcf6f3de8f9899ed790b057aa3"
+      },
+      {
+        "path": "tools/__pycache__/air_monitor_fixture.cpython-310.pyc",
+        "bytes": 3426,
+        "sha256": "d47d1310f1acedfa12bda6a2b68563376796db18a619f2fc2267bf0a9c0162da"
+      },
+      {
+        "path": "tools/__pycache__/audit_browser_security.cpython-310.pyc",
+        "bytes": 4123,
+        "sha256": "ce6a86009196eaf32592b89d90d4b48d5ced2943b98457a89d40a61cda946e51"
+      },
+      {
+        "path": "tools/__pycache__/broadcast_pause_test.cpython-310.pyc",
+        "bytes": 12873,
+        "sha256": "4925a1fc898613c1f13553ac14b4349846525392dc35a1b495b94d8f34f7c5d2"
+      },
+      {
+        "path": "tools/__pycache__/browser_test.cpython-310.pyc",
+        "bytes": 7158,
+        "sha256": "7ff4b27487bf86ed29fa97bd53923a9ef0eeddaa69ecdeebccc120ab6544d0b1"
+      },
+      {
+        "path": "tools/__pycache__/duplicates_test.cpython-310.pyc",
+        "bytes": 6828,
+        "sha256": "bf3610e2c06d8aabbe58b98107f28a6abbf5a199c33fe9772a29d393b9ee78e5"
+      },
+      {
+        "path": "tools/__pycache__/gallery_adapter.cpython-310.pyc",
+        "bytes": 1974,
+        "sha256": "bc9e1852d15947be190e9624b4fdfbbd96288d3262b23f6cee758f10f73b3820"
+      },
+      {
+        "path": "tools/__pycache__/hls_stop_browser_test.cpython-310.pyc",
+        "bytes": 12216,
+        "sha256": "94cf88e6e0a5d431cf3145844929a09cdf9192b1d76b6eae7f3525f91999d737"
+      },
+      {
+        "path": "tools/__pycache__/library_order_integration_test.cpython-310.pyc",
+        "bytes": 5795,
+        "sha256": "9e12e7a67227acfc617f81fa8cee0ec52897d60cbb2e88f92cbfb8b938c953c8"
+      },
+      {
+        "path": "tools/__pycache__/login_security_test.cpython-310.pyc",
+        "bytes": 7421,
+        "sha256": "13911cfa0017b54ac0148bdd712defccbb65d2ab177b34b9765d6d66042c218a"
+      },
+      {
+        "path": "tools/__pycache__/open_transition_test.cpython-310.pyc",
+        "bytes": 1047,
+        "sha256": "370437220723828deafa93f7640f9d587330cc8fbe7d6b769b72066cc2410562"
+      },
+      {
+        "path": "tools/__pycache__/playlist_settings_test.cpython-310.pyc",
+        "bytes": 19163,
+        "sha256": "e5bfda6e549524227f6f9569d65e3140aa02f4c27be99e9167ed065503fa996f"
+      },
+      {
+        "path": "tools/__pycache__/playlists_browser_test.cpython-310.pyc",
+        "bytes": 20812,
+        "sha256": "dd2fed1498f5f9385d35e67d409162943aa953e8f5789fc794a8ace156ec3d9f"
+      },
+      {
+        "path": "tools/__pycache__/prepare_test_site.cpython-310.pyc",
+        "bytes": 8747,
+        "sha256": "f99ab185eb6cc00138f9af784622940adfbc54ee1d7f37090b81eaca0d850bba"
+      },
+      {
+        "path": "tools/__pycache__/settings_test.cpython-310.pyc",
+        "bytes": 12358,
+        "sha256": "76d4b2e95bdae80677229a5b2998900c75165a707d34359baa7d784c9bccd870"
+      },
+      {
+        "path": "tools/__pycache__/timeline_browser_test.cpython-310.pyc",
+        "bytes": 8095,
+        "sha256": "9b7c84b7ccb5ab167aa26f1dc5c4c2da97213b242c7209832efb7115c02124c7"
+      },
+      {
+        "path": "tools/__pycache__/transition_generation_test.cpython-310.pyc",
+        "bytes": 13070,
+        "sha256": "0692553dcc2e9106ee49bbeaf3cc862e84969f7448dae223216d7de1fe45eb67"
+      },
+      {
+        "path": "private/__pycache__/build_editor_wsl.cpython-310.pyc",
+        "bytes": 6332,
+        "sha256": "ca565b5326e2e99f203d4926e88e411c1aaeb204024c820bfed4980d3415ff05"
+      },
+      {
+        "path": "private/__pycache__/build_statistics_wsl.cpython-310.pyc",
+        "bytes": 2401,
+        "sha256": "46680eb3482d814fc93eb0c6ae19c375d6c70cdaa23a026d459d16ba297fe50d"
+      },
+      {
+        "path": "private/__pycache__/check_air_monitor.cpython-310.pyc",
+        "bytes": 2796,
+        "sha256": "3a56e64544d7c8746bfb53700ee0813d8e84c6f34147e888533dba7c6d9e6f3a"
+      },
+      {
+        "path": "private/__pycache__/deploy_air.cpython-310.pyc",
+        "bytes": 14563,
+        "sha256": "a97065a6aefe375c721a7fa2f8175571035a42a895e485bb135752e3e496e5d4"
+      },
+      {
+        "path": "private/__pycache__/deploy_air_monitor.cpython-310.pyc",
+        "bytes": 16406,
+        "sha256": "835a73d3f8e6bcce7fa2d7678940b2030d343b98bb3c25fbc3302c525ee51d73"
+      },
+      {
+        "path": "private/__pycache__/deploy_gallery.cpython-310.pyc",
+        "bytes": 17206,
+        "sha256": "6d063e35bedebd083daa1659d7f7dd1a35691ec894ab287ac4e6e5ec9b7e3646"
+      },
+      {
+        "path": "private/__pycache__/deploy_login_design.cpython-310.pyc",
+        "bytes": 16180,
+        "sha256": "01d15a1f2468fbff91aec49e31271d37953bf10e81193d276e0af4ee00efdd9d"
+      },
+      {
+        "path": "private/__pycache__/deploy_playlist_settings.cpython-310.pyc",
+        "bytes": 14437,
+        "sha256": "27008f3c8702130cb5f37d85717325ae64f39c65720a03448995adfe9a876613"
+      },
+      {
+        "path": "private/__pycache__/deploy_vachacast.cpython-310.pyc",
+        "bytes": 16209,
+        "sha256": "78704937b3bc3a464bd088ec6dd3468770529b067082fbee260f464c86e876a8"
+      },
+      {
+        "path": "private/__pycache__/lab_ops.cpython-310.pyc",
+        "bytes": 7319,
+        "sha256": "1c25c2eb44cb8a550df671df1269ecf83f3ccade86d5f1eda29a7361072b944f"
+      },
+      {
+        "path": "private/__pycache__/prepare_air_monitor.cpython-310.pyc",
+        "bytes": 1421,
+        "sha256": "08914d52468419969b9f56bd7fc51c94ff4e5389b6331a2f659efca1b1266d28"
+      },
+      {
+        "path": "private/__pycache__/prepare_gallery.cpython-310.pyc",
+        "bytes": 1910,
+        "sha256": "ccd0a537718b3042de1b808cc947b7ca8a6b01a5971385c0567842c283fd85a4"
+      },
+      {
+        "path": "private/__pycache__/prepare_transition_sources.cpython-310.pyc",
+        "bytes": 3661,
+        "sha256": "78f6af86f5feb72151a3c38ce2a8e526e522a623de8f9fa3e1e6eef8f18daa5f"
+      },
+      {
+        "path": "private/__pycache__/update_site_for_comet.cpython-310.pyc",
+        "bytes": 2834,
+        "sha256": "2d79e1aa8ad82ca4a9cb982ae8daaaca2f0a257b93ceb0fde951d5cd02f360b7"
+      },
+      {
+        "path": "private/__pycache__/verify_air_comet.cpython-310.pyc",
+        "bytes": 5505,
+        "sha256": "a549357cbb88b4d33ba6be70d0720d5d8389261ad3e77d86e8caac81fd50327c"
+      },
+      {
+        "path": "private/__pycache__/verify_deployed_playlist_menu_comet.cpython-310.pyc",
+        "bytes": 11228,
+        "sha256": "8e4ec5cc4a43cca0cdd1834defed5e0aaad3e7b98755504f3d21d50e7b484959"
+      },
+      {
+        "path": "private/__pycache__/verify_login_design_comet.cpython-310.pyc",
+        "bytes": 6941,
+        "sha256": "05787e04c00ee733189acbe650f4cd27293ea894df24bbb997eaf75ac65843d4"
+      }
+    ]
+  },
+  "limitations": [
+    "No public installation or production data inventory",
+    "No Docker executable in local workspace",
+    "Comet monitor automation was interrupted by unsolicited page reloads; Chrome passed",
+    "No native Safari/iPhone, large audience load, container OOM or multi-day soak test",
+    "No runtime OS package/container vulnerability scan"
+  ]
+}

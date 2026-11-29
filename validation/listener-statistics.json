@@ -1,0 +1,50 @@
+{
+  "passed": true,
+  "schema8_to9_preserves_all_old_tables": true,
+  "anonymous_api_401": true,
+  "monitor_authenticated_and_excluded": true,
+  "mp3_hls_reconnect_range_dedup": true,
+  "playlist_head_missing_not_counted": true,
+  "untrusted_forwarded_ignored": true,
+  "audio_bytes_unchanged": true,
+  "backup_and_restart_preserve_counts_and_salt": true,
+  "raw_identity_not_stored": true,
+  "date": "2026-11-28",
+  "rust_tests": 51,
+  "cloud_clippy": true,
+  "offline_wsl_static_build": true,
+  "binary_sha256": "8559fc14d428b8412bf6585eb54655fa81765a8cedb449515675e07effe3abf4",
+  "source_commit": "1e60bd7573317a0286ec2165bbaa739428900e84",
+  "version": "0.5.0",
+  "schema": 9,
+  "browser": {
+    "passed": true,
+    "browser": "Comet",
+    "browser_version": "157.0.8103.51",
+    "rendered_actual_statistics": true,
+    "right_column": true,
+    "automatic_30second_refresh": true,
+    "error_preserves_values_and_recovers": true,
+    "widths": [
+      1440,
+      768,
+      390,
+      320
+    ],
+    "authenticated_monitor_excluded": true,
+    "about_regression": true,
+    "owner_state_unchanged": true,
+    "served_assets_match": true,
+    "errors": []
+  },
+  "install": {
+    "deployed": true,
+    "schema8_to9": true,
+    "all_15_old_tables_preserved": true,
+    "tracks_preserved": 45,
+    "credentials_settings_dates_broadcast_preserved": true,
+    "mp3_bytes": 32768,
+    "hls_decode_seconds": 5,
+    "public_station_other_containers_site_media_unchanged": true
+  }
+}

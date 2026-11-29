@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "views": [
+    {
+      "name": "desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "tracks": 2,
+      "uploadEnabled": true
+    },
+    {
+      "name": "mobile",
+      "width": 390,
+      "scrollWidth": 390,
+      "tracks": 2,
+      "uploadEnabled": true
+    }
+  ],
+  "checks": [
+    "Login form, wrong password, session cookie and empty library",
+    "Upload button imports MP3 and explains duplicate/invalid bitrate rejection",
+    "FLAC upload, manual fields, Unicode search and safe rendering of HTML-like tags",
+    "Desktop/mobile layout, session reload, logout and local-only resources"
+  ],
+  "browser_version": "158.0.8127.0",
+  "page_errors": [],
+  "csp_errors": [],
+  "external_requests": []
+}

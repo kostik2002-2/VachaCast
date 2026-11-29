@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>VachaCast — медиатека</title>
+  <link rel="stylesheet" href="/admin/assets/bootstrap.css">
+  <link rel="stylesheet" href="/admin/assets/admin.css">
+  <script src="/admin/assets/shell.js" defer></script>
+  <script src="/admin/assets/broadcast.js" defer></script>
+  <script src="/admin/assets/admin.js" defer></script>
+  <link rel="icon" type="image/png" href="/admin/assets/vachacast-icon.png">
+  <link rel="apple-touch-icon" href="/admin/assets/vachacast-icon.png">
+  
+</head>
+<body>
+  <header class="navbar admin-header bg-white px-3 px-md-4">
+    <a class="navbar-brand" href="/admin/air" title="VachaCast — эфир"><img class="admin-brand-logo" src="/admin/assets/vachacast-logo.png" alt="VachaCast" width="180" height="60"></a>
+    <div class="admin-header-right"><nav class="admin-header-nav" aria-label="Разделы админки"><a href="/admin/air">Эфир</a><a href="/admin" aria-current="page">Медиатека</a><a href="/admin/settings">Настройки</a><a href="/admin/about">О программе</a></nav>
+      <div id="header-session-actions" class="header-session-actions" hidden><a href="/" target="_blank" rel="noopener">Сайт</a><button id="logout" type="button">Выйти</button></div>
+    </div>
+  </header>
+  <main class="container-xl py-4 py-md-5">
+    <div id="boot" role="status" class="text-secondary">Загружаем библиотеку…</div>
+    <section id="login-view" class="card login-card shadow-sm mx-auto" hidden aria-label="Вход в VachaCast">
+      <div class="card-body p-4 p-md-5">
+        <img class="login-logo" src="/admin/assets/vachacast-logo.png" alt="VachaCast" width="280" height="94">
+        <p id="login-station-name" class="login-station-name" hidden></p>
+        <p id="password-change-notice" class="alert alert-success small" role="status" hidden>Пароль изменён. Войдите с новым паролем.</p>
+        <form id="login-form">
+          <label for="password" class="form-label">Пароль</label>
+          <input id="password" name="password" type="password" class="form-control login-control" autocomplete="current-password" required maxlength="256">
+          <div id="login-error" class="text-danger small mt-2" role="alert" hidden></div>
+          <button id="login-button" class="btn btn-primary login-control mt-4" type="submit">Войти</button>
+        </form>
+      </div>
+    </section>
+    <section id="workspace" hidden aria-labelledby="library-title">
+      <div class="d-flex flex-wrap gap-3 align-items-start justify-content-between mb-4">
+        <div><p class="eyebrow text-secondary mb-1">ВАША МУЗЫКА</p><h1 id="library-title" class="h2 mb-1">Медиатека</h1><p class="text-secondary mb-0" id="library-count">Загружаем…</p></div>
+        <button id="air-status" class="btn btn-outline-secondary btn-sm" type="button" data-broadcast-toggle aria-pressed="false" title="Поставить эфир на паузу" disabled>Проверяем эфир</button>
+      </div>
+      <div id="app-error" class="alert alert-danger" role="alert" hidden></div>
+      <div class="row g-4">
+        <div class="col-lg-8">
+          <section class="card shadow-sm library-card" aria-label="Треки">
+            <div class="card-header bg-white p-3">
+              <div class="playlist-heading-row mb-2">
+                <div class="playlist-title-group">
+                  <h2 id="current-playlist" class="current-playlist h4 mb-0">Все треки</h2>
+                  <div id="playlist-heading-actions" class="playlist-heading-actions" role="group" aria-label="Действия с плейлистом" hidden>
+                    <button id="playlist-settings" class="btn btn-outline-secondary btn-sm icon-button" type="button" title="Настройки плейлиста" aria-label="Настройки плейлиста" aria-haspopup="dialog" aria-controls="settings-dialog" disabled></button>
+                    <button id="playlist-delete" class="btn btn-outline-danger btn-sm icon-button" type="button" title="Удалить плейлист" aria-label="Удалить плейлист" hidden></button>
+                  </div>
+                </div>
+                <div class="library-search">
+                  <label for="search" class="visually-hidden">Поиск по группе, названию или альбому</label>
+                  <input id="search" type="search" class="form-control form-control-sm" title="Поиск по группе, названию или альбому" maxlength="256" autocomplete="off">
+                  <svg class="bi bi-search search-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0"></path></svg>
+                </div>
+              </div>
+              <nav class="library-nav nav" aria-label="Разделы библиотеки">
+                <button id="nav-all" class="nav-link active" type="button" data-playlist="all" aria-current="page">Все треки</button>
+                <button id="nav-unassigned" class="nav-link" type="button" data-playlist="unassigned">Не назначены</button>
+                <button id="nav-duplicates" class="nav-link" type="button" data-playlist="duplicates">Дубликаты</button>
+                <div class="playlist-menu">
+                  <button id="playlist-menu-toggle" class="nav-link dropdown-toggle" type="button" aria-expanded="false" aria-controls="playlist-list">Плейлисты</button>
+                  <div id="playlist-list" class="dropdown-menu shadow-sm" hidden></div>
+                </div>
+                <button id="playlist-new" class="nav-link" type="button" aria-haspopup="dialog" aria-controls="create-dialog">Новый плейлист</button>
+              </nav>
+              <p id="playlist-status" class="small text-success mt-2 mb-0" role="status" aria-live="polite"></p>
+            </div>
+            <div class="table-responsive">
+              <table class="table align-middle mb-0 library-table">
+                <thead class="table-light"><tr><th scope="col" class="ps-3 selection-cell"><input id="select-page" class="form-check-input" type="checkbox" aria-label="Выбрать все треки на странице"></th><th scope="col">Трек <span id="track-count" class="fw-normal">(0)</span></th><th scope="col" class="playlist-column">Плейлист</th><th scope="col" class="text-end bulk-delete-header"><span class="visually-hidden">Действия</span><div class="actions-group header-actions"><button id="playlist-move" class="btn btn-outline-secondary btn-sm icon-button" type="button" title="Перенести выбранные треки в плейлист" aria-label="Перенести выбранные треки в плейлист" aria-haspopup="dialog" aria-controls="move-dialog" disabled></button><button id="tracks-delete" class="btn btn-outline-danger btn-sm icon-button" type="button" title="Удалить выбранные треки" aria-label="Удалить выбранные треки" disabled></button></div></th></tr></thead>
+                <tbody id="tracks"></tbody>
+              </table>
+            </div>
+            <p id="empty" class="text-secondary text-center p-5 mb-0" hidden>В библиотеке пока нет треков. Загрузите первый файл.</p>
+            <footer class="card-footer bg-white d-flex align-items-center justify-content-between gap-2 p-3">
+              <span id="page-label" class="small text-secondary"></span>
+              <div class="btn-group"><button id="previous-page" type="button" class="btn btn-outline-secondary btn-sm">Назад</button><button id="next-page" type="button" class="btn btn-outline-secondary btn-sm">Далее</button></div>
+            </footer>
+          </section>
+        </div>
+        <aside class="col-lg-4">
+          <section class="card shadow-sm" aria-labelledby="upload-title">
+            <div class="card-body p-4">
+              <h2 id="upload-title" class="h5 mb-2">Добавить треки</h2>
+              <p class="small text-secondary">FLAC или MP3 320 кбит/с. До 128 МиБ на файл. Можно выбрать несколько.</p>
+              <input id="audio-file" type="file" accept=".flac,.mp3,audio/flac,audio/mpeg" multiple hidden aria-label="Выбрать аудиофайлы">
+              <button id="upload-dropzone" class="upload-dropzone w-100" type="button" aria-describedby="upload-hint">
+                <span class="upload-formats" aria-hidden="true">FLAC · MP3</span>
+                <span class="upload-prompt">Выберите файлы</span>
+                <span class="upload-drop-label">или перетащите их сюда</span>
+                <span id="upload-ready" class="upload-ready">Загрузка начнётся автоматически</span>
+              </button>
+              <p id="upload-hint" class="small text-secondary mt-3 mb-0">Данные возьмём из тегов. Если их нет, поставим «Без названия» и заглушку «Без обложки». Всё можно изменить в редакторе трека. Новые загрузки останутся в разделе «Не назначены».</p>
+              <div id="upload-progress" class="mt-3" hidden><progress id="upload-meter" max="100" value="0" aria-label="Загрузка файла"></progress></div>
+              <p id="upload-status" class="small mt-3 mb-0" role="status" aria-live="polite"></p>
+              <section id="upload-results" class="mt-3" aria-label="Результаты загрузки" hidden><ul id="upload-queue" class="list-group list-group-flush"></ul></section>
+              <hr class="my-4">
+              <p class="small text-secondary mb-0">FLAC преобразуем в MP3 320. Подходящий MP3 сохраним без повторного кодирования. Трек появится в библиотеке после проверки.</p>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+  </main>
+  <dialog id="create-dialog" class="move-dialog p-0" tabindex="-1" aria-labelledby="create-title">
+    <form id="playlist-create-form" class="modal-content">
+      <header class="modal-header px-3 py-2"><h2 id="create-title" class="h5 modal-title">Новый плейлист</h2><button id="create-close" type="button" class="btn-close" title="Закрыть окно создания плейлиста" aria-label="Закрыть окно создания плейлиста"></button></header>
+      <div class="modal-body p-3">
+        <label for="playlist-name" class="form-label">Название плейлиста</label>
+        <div class="d-flex gap-2">
+          <input id="playlist-name" class="form-control" maxlength="120" required autocomplete="off">
+          <button id="playlist-create" class="btn btn-primary flex-shrink-0" type="submit">Создать</button>
+        </div>
+        <div class="move-feedback">
+          <p id="create-status" class="small text-success mb-0" role="status" aria-live="polite"></p>
+          <p id="create-error" class="small text-danger mb-0" role="alert" hidden></p>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="settings-dialog" class="move-dialog settings-dialog p-0" aria-labelledby="settings-title">
+    <form id="playlist-settings-form" class="modal-content">
+      <header class="modal-header px-3 py-2"><h2 id="settings-title" class="h5 modal-title">Настройки плейлиста</h2><button id="settings-close" type="button" class="btn-close" title="Закрыть настройки" aria-label="Закрыть настройки"></button></header>
+      <div class="modal-body p-3">
+        <label for="settings-name" class="form-label">Название плейлиста</label>
+        <input id="settings-name" class="form-control mb-3" maxlength="120" required autocomplete="off">
+        <div class="form-check form-switch mb-3"><input id="settings-enabled" class="form-check-input" type="checkbox" role="switch"><label class="form-check-label" for="settings-enabled">Участвует в эфире</label></div>
+        <div class="settings-section">
+          <div class="form-check mb-2"><input id="settings-interval-enabled" class="form-check-input" type="checkbox"><label class="form-check-label" for="settings-interval-enabled">Включать через каждые N песен</label></div>
+          <div id="settings-interval-fields" hidden><label for="settings-every" class="visually-hidden">Количество песен основной ротации</label><div class="d-flex align-items-center gap-2"><input id="settings-every" class="form-control settings-number" type="number" min="1" max="10000" step="1" value="4"><span class="small text-secondary">песен основной ротации</span></div></div>
+        </div>
+        <div class="settings-section mt-3">
+          <div class="form-check mb-2"><input id="settings-schedule-enabled" class="form-check-input" type="checkbox"><label class="form-check-label" for="settings-schedule-enabled">Разовый запуск по дате</label></div>
+          <div id="settings-schedule-fields" hidden>
+            <label for="settings-date" class="form-label small text-secondary">Дата и время — Москва (UTC+3)</label>
+            <input id="settings-date" class="form-control mb-2" type="datetime-local" min="2026-01-01T00:00" max="2099-12-31T23:59" step="60">
+            <label for="settings-interrupt" class="visually-hidden">Способ запуска</label>
+            <select id="settings-interrupt" class="form-select"><option value="false">После окончания текущего трека</option><option value="true">Прервать текущий трек</option></select>
+            <p id="settings-delivery-hint" class="small text-secondary mt-2 mb-0"></p>
+            <p id="settings-schedule-state" class="small text-secondary mt-2 mb-0" role="status"></p>
+          </div>
+        </div>
+        <p id="settings-order-hint" class="small text-secondary mt-3 mb-0" hidden>Треки плейлиста запускаются в случайном порядке</p>
+        <div class="move-feedback"><p id="settings-status" class="small text-success mb-0" role="status" aria-live="polite"></p><p id="settings-error" class="small text-danger mb-0" role="alert" hidden></p></div>
+        <div class="text-end mt-2"><button id="settings-save" type="submit" class="btn btn-primary">Сохранить</button></div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="move-dialog" class="move-dialog p-0" tabindex="-1" aria-labelledby="move-title" aria-describedby="move-description">
+    <div class="modal-content">
+      <header class="modal-header px-3 py-2"><h2 id="move-title" class="h5 modal-title">Перенести треки</h2><button id="move-close" type="button" class="btn-close" title="Закрыть окно переноса" aria-label="Закрыть окно переноса"></button></header>
+      <div class="modal-body p-3">
+        <p id="move-description" class="text-secondary mb-2">Перенесите выбранные треки в другой плейлист из списка.</p>
+        <select id="playlist-target" class="form-select" aria-label="Выберите плейлист" disabled></select>
+        <div class="move-feedback">
+          <p id="move-status" class="small text-secondary mb-0" role="status" aria-live="polite"></p>
+          <p id="move-error" class="small text-danger mb-0" role="alert" hidden></p>
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <footer class="container-xl pb-4 small text-secondary">VachaCast · управление библиотекой</footer>
+</body>
+</html>
+

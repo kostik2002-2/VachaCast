@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111c24">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<title>Радио</title><link rel="icon" href="vachacast-icon.png"><link rel="stylesheet" href="style.css">
+<script src="vendor/hls.min.js" defer></script><script src="player.js" defer></script>
+</head>
+<body>
+<div class="page">
+<header class="masthead"><a class="wordmark" href="/" aria-label="Главная страница радио"><span class="signal-mark" aria-hidden="true">◉</span> ВАША ЧАСТОТА</a><span class="connection"><span class="dot" aria-hidden="true"></span><span id="connection-state">Подключаемся</span></span></header>
+<main>
+<div class="intro"><p class="eyebrow">МУЗЫКА. ПРЯМО СЕЙЧАС.</p><h1 id="station">Радио</h1><p id="description" class="description">Место, где звучит ваша музыка.</p></div>
+<section class="player" aria-label="Радиоплеер">
+<div class="artwork"><div class="art-frame"><img id="cover" src="cover.svg" alt="Обложка текущего трека" width="480" height="480"></div><div class="art-caption"><span>СЕЙЧАС В ЭФИРЕ</span><span class="soundbars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></div></div>
+<div class="player-content">
+<div class="player-top"><span class="pill">РАДИО ОНЛАЙН</span><span class="format" id="transport">АУДИО</span></div>
+<div class="track-info"><p class="eyebrow">ВЫ СЛУШАЕТЕ</p><h2 id="track">Эфир готовится</h2><p id="artist" class="artist">Скоро здесь появится первый трек</p></div>
+<div class="controls"><button id="play" type="button" disabled><span class="play-symbol" aria-hidden="true"></span><span id="play-label">Слушать</span></button><label class="volume"><span>Громкость</span><input id="volume" type="range" min="0" max="100" value="80" aria-label="Громкость"></label></div>
+<p id="status" class="status" role="status">Подключаемся к радио…</p>
+<audio id="audio" preload="none"></audio>
+</div>
+</section>
+<div class="afterword"><span class="small-orbit" aria-hidden="true">✳</span><p>Хорошая музыка.<br><strong>Хорошая компания.</strong></p><p class="listening-note">Оставайтесь на нашей частоте.<br>Эфир продолжается.</p></div>
+</main>
+<footer><span class="powered"><img src="vachacast-icon.png" alt="" width="25" height="25"> Работает на <strong>VachaCast</strong></span><a href="/admin/">Управление радио <span aria-hidden="true">↗</span></a></footer>
+</div>
+</body></html>

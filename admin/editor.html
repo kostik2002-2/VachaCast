@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><title>VachaCast — редактирование трека</title>
+  <link rel="stylesheet" href="/admin/assets/bootstrap.css"><link rel="stylesheet" href="/admin/assets/admin.css">
+  <script src="/admin/assets/shell.js" defer></script>
+  <script src="/admin/assets/editor.js" defer></script>
+  <link rel="icon" type="image/png" href="/admin/assets/vachacast-icon.png">
+  <link rel="apple-touch-icon" href="/admin/assets/vachacast-icon.png">
+  
+</head>
+<body>
+  <header class="navbar admin-header bg-white px-3 px-md-4">
+    <a class="navbar-brand" href="/admin/air" title="VachaCast — эфир"><img class="admin-brand-logo" src="/admin/assets/vachacast-logo.png" alt="VachaCast" width="180" height="60"></a>
+    <div class="admin-header-right"><nav class="admin-header-nav" aria-label="Разделы админки"><a href="/admin/air">Эфир</a><a href="/admin">Медиатека</a><a href="/admin/settings">Настройки</a><a href="/admin/about">О программе</a></nav>
+      <div id="header-session-actions" class="header-session-actions" hidden><a href="/" target="_blank" rel="noopener">Сайт</a><button id="logout" type="button" data-shell-logout>Выйти</button></div>
+    </div>
+  </header>
+  <main class="container-xl py-4 py-md-5">
+    <a class="btn btn-outline-secondary btn-sm mb-4" href="/admin">← Медиатека</a>
+    <h1 class="h2 mb-4">Редактировать трек</h1>
+    <p id="editor-loading" role="status">Загружаем данные…</p>
+    <div id="editor-error" class="alert alert-danger" role="alert" hidden></div>
+    <section id="editor-workspace" class="row g-4" hidden>
+      <div class="col-lg-7">
+        <section class="card shadow-sm"><div class="card-body p-4">
+          <h2 class="h5 mb-3">Данные трека</h2>
+          <div class="mb-3"><p class="small text-secondary mb-1">Исходный файл</p><p id="source-filename" class="source-filename mb-0"></p></div>
+          <form id="metadata-form">
+            <div class="mb-3"><label for="edit-artist" class="form-label">Группа / исполнитель</label><input id="edit-artist" class="form-control" type="text" maxlength="1024" required></div>
+            <div class="mb-3"><label for="edit-title" class="form-label">Название трека</label><input id="edit-title" class="form-control" type="text" maxlength="1024" required></div>
+            <div class="mb-3"><label for="edit-album" class="form-label">Альбом</label><input id="edit-album" class="form-control" type="text" maxlength="1024"></div>
+            <button id="save-metadata" class="btn btn-primary" type="submit">Сохранить данные</button>
+          </form>
+          <p id="metadata-status" class="small text-success mt-3 mb-0" role="status" aria-live="polite"></p>
+          <hr class="my-4">
+          <label for="editor-audio" class="form-label">Прослушать трек</label>
+          <audio id="editor-audio" class="w-100" controls preload="none"></audio>
+          <p class="small text-secondary mt-3 mb-0">Прослушивание не меняет эфир. Новые данные и обложка появятся в эфире при следующем проигрывании трека.</p>
+        </div></section>
+      </div>
+      <div class="col-lg-5">
+        <section class="card shadow-sm"><div class="card-body p-4">
+          <h2 class="h5 mb-3">Обложка</h2>
+          <img id="edit-cover" class="editor-cover mb-3" alt="Обложка трека">
+          <form id="cover-form">
+            <input id="cover-file" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden aria-label="Выбрать обложку">
+            <button id="cover-dropzone" class="upload-dropzone cover-dropzone w-100" type="button" aria-describedby="cover-hint">
+              <span class="upload-prompt">Выберите обложку</span><span class="upload-drop-label">или перетащите её сюда</span>
+              <span id="cover-ready" class="upload-ready">Сохранится автоматически</span>
+            </button>
+            <p id="cover-hint" class="small text-secondary mt-3">JPEG, PNG или WebP, до 8 МиБ. Обрежем до квадрата по центру.</p>
+            <button id="remove-cover" class="btn btn-outline-secondary" type="button">Убрать обложку</button>
+          </form>
+          <p id="cover-status" class="small text-success mt-3 mb-0" role="status" aria-live="polite"></p>
+        </div></section>
+      </div>
+    </section>
+  </main>
+</body></html>

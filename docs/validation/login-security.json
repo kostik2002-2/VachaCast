@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "checks": [
+    "Five bad guesses across login/password-change lock the single owner across forged IP headers; password change is also throttled; correct password and16 concurrent requests get429/Retry-After with no cookie and no extension; existing owner session and APIs remain usable",
+    "Real first cooldown expires automatically and the original password works; no restart or owner reset needed",
+    "Browser: minimal signed-out form/no navigation before and after logout; equal48px controls at1440/768/390/320; loginAir, Air relogin and library navigation restore the header; noJS errors"
+  ],
+  "views": [
+    {
+      "width": 1440,
+      "equal_controls": true,
+      "no_navigation": true,
+      "no_overflow": true
+    },
+    {
+      "width": 768,
+      "equal_controls": true,
+      "no_navigation": true,
+      "no_overflow": true
+    },
+    {
+      "width": 390,
+      "equal_controls": true,
+      "no_navigation": true,
+      "no_overflow": true
+    },
+    {
+      "width": 320,
+      "equal_controls": true,
+      "no_navigation": true,
+      "no_overflow": true
+    }
+  ],
+  "unit_tests": 39,
+  "settings_password_backup_regression": true,
+  "static_musl_sha256": "2afe9f5a23b14b11af4fe77b87683188c7d3891d19f5def8aca78d9ce0404eb8",
+  "version": "0.2.1",
+  "schema": 6,
+  "throttle_in_memory": true,
+  "passkeys_enrolled": false
+}

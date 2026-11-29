@@ -1,0 +1,111 @@
+# Changelog
+
+## 0.5.0 preview — 2026-11-29
+
+- First public source and Linux x86-64 server bundle, with manual Ubuntu 24.04 instructions.
+- Windows setup 0.4.1: original brand assets, Bootstrap desktop theme, no inner scrolling panel
+  on the welcome page, useful Back navigation only, automatic close three seconds after success.
+- Generic independent radio site and optional private ZIP import.
+- Main rotation accepts the first uploaded track without creating another playlist.
+- Complete locked-crate license materials, including source-pinned upstream supplements
+  for r-efi and valuable; no station media, configuration or Docker images are distributed.
+- Preserve the ten-minute HLS policy and the distinction between first accumulation and
+  joining a ready stream. Public release remains experimental.
+
+
+## Unreleased — SSH installation wizard, 2026-11-28
+
+- Add a self-contained Windows installer for a new Linux x86-64 server: requirements,
+  verified SSH host key, read-only preflight, admin credential creation and final plan confirmation.
+- Prepare an isolated non-root Compose deployment, optional Caddy HTTPS, generated service
+  secrets, protected runtime files and an initial verified database backup.
+- Refuse occupied ports, conflicting Docker packages and existing installations; preserve
+  data on failure. Exclude credentials from Docker build context and pass login data via stdin.
+- Add executable/source checks and isolated SSH, archive, GUI and deployment tests.
+  No existing station or GitHub release is changed.
+
+## Unreleased — isolated audit, 2026-11-28
+
+- Block common private/configuration/database/archive paths in the static site, including encoded names.
+- Keep password hashing off the throttle mutex used by HTTP workers; retain credential serialization and backoff.
+- Replace full-catalog reads for public snapshots and single-track editing with bounded parameterized lookups.
+- Update only the SQLite dependency chain for RUSTSEC-2026-0459; preserve schema 10 and verify backup/restore.
+- Reject invalid HLS window configuration before touching the prior archive or database.
+- Correct stale architecture/schema validation and record measurements, cache cleanup and tested limitations in docs/AUDIT-2026-11-28.md. No public deployment.
+
+## 0.2.0 — 2026-11-27
+
+- Name the universal engine VachaCast; add approved logo, favicon and login imagery.
+- Add shared sticky navigation, radio settings and About pages.
+- Persist station name/description with revision conflicts; expose identity in nowplaying JSON.
+- Add PBKDF2 password rotation with session revocation, verified SQLite download and storage information.
+- Migrate schema5 to6 without changing old playback/catalog tables. Preserve legacy binary/env/API names.
+
+
+## Unreleased — transfer dialog, 2026-11-27
+
+- Move transfer to a Bootstrap arrow icon beside header trash; remove the old inline target/button.
+- Open a native modal with fresh playlist revisions; choosing a destination sends one request and closes on success.
+- Disable transfer with only main or no selection; keep errors in the dialog and lock pending requests.
+- Validate cancellation, failure/pending states, real transfers, and narrow layouts in Chromium and installed Comet.
+
+## Unreleased — protected main and library layout, 2026-11-27
+
+- Forbid deleting/clearing main at UI, HTTP and database layers.
+- Show a prominent current playlist heading beside the selector and Bootstrap plus icon.
+- Keep search to the right of transfer/trash, remove the explanatory paragraph and style playlist links.
+- Verify protection and desktop/narrow layouts in Chromium and installed Comet; see docs/LAYOUT-CHECK-2026-11-27.md.
+
+## Unreleased — exclusive transfers and playlist deletion, 2026-11-26
+
+- Replace additive membership with exclusive transfer, global search and linked playlist column.
+- Replace selection count/remove action with confirmed bulk deletion and keep the table compact.
+- Delete playlists and their tracks transactionally, keep on-air audio in permanent main and explain skipped songs.
+- Roll back file moves with the database on failure; retain recoverable trash and history.
+- Test real playback deletion in an isolated browser/Icecast lab and installed Comet; see docs/TRANSFERS-CHECK-2026-11-26.md.
+
+## Unreleased — playlists, 2026-11-26
+
+- Create a default main playlist and migrate the existing catalog once (schema 3).
+- Keep new uploads unassigned; gate radio rotation on explicit main membership.
+- Create playlists, filter the library and add/remove selected tracks with revision checks.
+- Preserve audio on membership removal and allow membership in several playlists.
+- Validate real imports, Icecast audio and the installed Comet UI; see docs/PLAYLISTS-CHECK-2026-11-26.md.
+
+## Unreleased — library management, 2026-11-26
+
+- Add authenticated MP3 preview with Range/HEAD, separate track editing, validated
+  JPEG/PNG/WebP cover replacement/removal and optimistic revision checks.
+- Add confirmed deletion to a recoverable server trash, remove future queue entries,
+  protect the playing track and permit re-upload of deleted audio.
+- Coordinate track selection and library changes; preserve frame-copy/HLS algorithms.
+- Retain history and old cover versions; document backup and rollback implications.
+
+## Unreleased — sequential batch uploads, 2026-11-26
+
+- Select several FLAC/MP3 files and process them sequentially with a result for each.
+- Continue after duplicate or invalid-file rejection; stop unsent files on connection,
+  authorization or unknown-job failures without replaying requests.
+- Preserve individual file tags for batches and manual overrides for single files.
+- Installed on the isolated test VPS and validated real mixed-batch uploads in Comet,
+  stored MP3 bytes and live HLS decoding. See docs/ADMIN-BATCH-VALIDATION.md.
+
+## Unreleased — owner administration, 2026-11-26
+
+- Add an optional Bootstrap administration page with owner login, library
+  search/pagination, background FLAC/MP3 uploads and actionable import errors.
+- Keep administration disabled without an explicitly configured password;
+  use expiring HttpOnly sessions, CSRF/origin checks and bounded upload jobs.
+- Accept metadata overrides at upload without rewriting existing MP3 audio;
+  restrict media demuxers/protocols and embedded-artwork dimensions.
+- Retain the audio transport, HLS and queue behavior from Comet checkpoint
+  2428fde. Installed on the isolated test server on 2026-11-26; deployment
+  checks are recorded in docs/ADMIN-INSTALLATION.md.
+
+## 0.1.0 — development, 2026-11-25
+
+- Stage 0 resource audit and isolated testing architecture.
+- Stage 1 candidate: strict CLI import, SQLite queue, MP3 frame source, Icecast,
+  Packed Audio HLS, compatibility API and private site test controls.
+- Acceptance is documented in private stage reports; untested devices and
+  production reliability are not implied by this version.

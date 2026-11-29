@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "views": [
+    {
+      "name": "desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "tracks": 4,
+      "uploadEnabled": true
+    },
+    {
+      "name": "mobile",
+      "width": 390,
+      "scrollWidth": 390,
+      "tracks": 4,
+      "uploadEnabled": true
+    }
+  ],
+  "checks": [
+    "Login form, wrong password, session cookie and empty library",
+    "Upload button imports MP3 and explains duplicate/invalid bitrate rejection",
+    "FLAC upload, manual fields, Unicode search and safe rendering of HTML-like tags",
+    "Mixed real batch: invalid bitrate, duplicate, FLAC, MP3; individual tags and per-file results",
+    "Decoded audio preview, editor save/cover/remove/rejection, safe metadata, deletion cancel/confirm and re-upload restore",
+    "Invalid extension and empty file rejected separately; filename rendered as text",
+    "Busy-server and connection-loss cases stop the batch after one request without replay",
+    "Desktop/mobile layout, session reload, logout and local-only resources"
+  ],
+  "browser_version": "158.0.8127.0",
+  "page_errors": [],
+  "csp_errors": [],
+  "external_requests": []
+}

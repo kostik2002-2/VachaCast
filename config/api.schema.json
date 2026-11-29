@@ -1,0 +1,383 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pomexa-engine:api:1",
+  "$defs": {
+    "Song": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "artist": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "album": {
+          "type": "string"
+        },
+        "art": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "artist",
+        "title",
+        "album",
+        "art",
+        "text"
+      ]
+    },
+    "Current": {
+      "type": "object",
+      "properties": {
+        "song": {
+          "$ref": "#/$defs/Song"
+        },
+        "played_at": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0
+        },
+        "elapsed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "remaining": {
+          "type": "number",
+          "minimum": 0
+        },
+        "playlist": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "song",
+        "played_at",
+        "duration",
+        "elapsed",
+        "remaining",
+        "playlist"
+      ]
+    },
+    "Play": {
+      "type": "object",
+      "properties": {
+        "song": {
+          "$ref": "#/$defs/Song"
+        },
+        "played_at": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ended_at": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "failed",
+            "interrupted"
+          ]
+        },
+        "playlist": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "song",
+        "played_at",
+        "ended_at",
+        "duration",
+        "status",
+        "playlist"
+      ]
+    },
+    "PlannedPlay": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "song": {
+          "$ref": "#/$defs/Song"
+        },
+        "played_at": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0
+        },
+        "playlist": {
+          "type": "string"
+        },
+        "estimated": {
+          "const": true
+        }
+      },
+      "required": [
+        "id",
+        "song",
+        "played_at",
+        "duration",
+        "playlist",
+        "estimated"
+      ]
+    },
+    "Listeners": {
+      "type": "object",
+      "properties": {
+        "current": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "measurement": {
+          "const": "icecast_connections"
+        },
+        "hls_connections": {
+          "type": "null"
+        },
+        "total_all_transports": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "current",
+        "measurement",
+        "hls_connections",
+        "total_all_transports"
+      ]
+    },
+    "Stream": {
+      "type": "object",
+      "properties": {
+        "mp3": {
+          "type": "string"
+        },
+        "hls": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": ["mp3_frame_copy", "pcm_crossfade_mp3"]
+        },
+        "hls_window_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hls_fresh": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "mp3",
+        "hls",
+        "mode",
+        "hls_window_seconds",
+        "hls_fresh"
+      ]
+    },
+    "History": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/Play"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "items"
+      ]
+    },
+    "Upcoming": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/PlannedPlay"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "items"
+      ]
+    },
+    "Status": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "is_online": {
+          "type": "boolean"
+        },
+        "stream": {
+          "$ref": "#/$defs/Stream"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "broadcast": {
+          "$ref": "#/$defs/Broadcast"
+        }
+      },
+      "required": [
+        "schema_version",
+        "is_online",
+        "stream",
+        "error"
+      ]
+    },
+    "Nowplaying": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "server_time": {
+          "type": "number",
+          "minimum": 0
+        },
+        "is_online": {
+          "type": "boolean"
+        },
+        "now_playing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Current"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "playing_next": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlannedPlay"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "song_history": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/Play"
+          }
+        },
+        "upcoming": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/PlannedPlay"
+          }
+        },
+        "listeners": {
+          "$ref": "#/$defs/Listeners"
+        },
+        "stream": {
+          "$ref": "#/$defs/Stream"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "broadcast": {
+          "$ref": "#/$defs/Broadcast"
+        },
+        "station": {
+          "$ref": "#/$defs/Station"
+        }
+      },
+      "required": [
+        "schema_version",
+        "server_time",
+        "is_online",
+        "now_playing",
+        "playing_next",
+        "song_history",
+        "upcoming",
+        "listeners",
+        "stream",
+        "error"
+      ]
+    },
+    "Broadcast": {
+      "type": "object",
+      "required": [
+        "paused",
+        "revision"
+      ],
+      "properties": {
+        "paused": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "Station": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "timezone": {
+          "const": "Europe/Moscow"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "timezone"
+      ]
+    }
+  },
+  "$ref": "#/$defs/Nowplaying"
+}
+

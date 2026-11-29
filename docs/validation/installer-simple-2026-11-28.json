@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-28",
+  "installer_version": "0.3.0",
+  "published": false,
+  "engine_build": {
+    "passed": true,
+    "checks": [
+      {
+        "command": [
+          "fmt",
+          "--check"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "test",
+          "--target",
+          "x86_64-unknown-linux-musl",
+          "--locked",
+          "--offline"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "build",
+          "--target",
+          "x86_64-unknown-linux-musl",
+          "--release",
+          "--locked",
+          "--offline"
+        ],
+        "exit": 0
+      }
+    ],
+    "engine_sha256": "1b83bd8ac8d680d77aad2ff82aaf27d21fadf570a124a4f3a2c72a490bff1702",
+    "admin_js_sha256": "514d3a499dcf59664d6ea0872e6561b74f9af05baf7c03ab2652b21c29f624f5"
+  },
+  "python_tests": {
+    "total": 35,
+    "passed": 33,
+    "skipped": 2,
+    "skipped_reason": "Native Caddy integration requires Linux; earlier dedicated Caddy validation is separate"
+  },
+  "isolated_installation": {
+    "root_domain_https_verified": true,
+    "test_ca_only": true,
+    "public_acme_tested": false,
+    "site_http_matches_disk": true,
+    "sqlite_restore_verified": true,
+    "browser": {
+      "passed": true,
+      "checks": [
+        "one_track_only_main_playlist",
+        "first_track_moved_in_browser",
+        "broadcast_started_without_extra_playlist",
+        "starter_site_mp3_decoded_in_chrome",
+        "stop_releases_audio_and_preserves_cover",
+        "initial_hls_accumulation_explained",
+        "real_hls_ten_minute_window_ready",
+        "ready_hls_started_without_ten_minute_wait",
+        "hls_stop_releases_source"
+      ],
+      "hls_accumulation_wait_seconds": 599.09,
+      "ready_hls_play_start_seconds": 0.12,
+      "browser_errors": []
+    }
+  },
+  "hls_decode": {
+    "passed": true,
+    "ready_hls_actual_play_seconds": 0.657,
+    "playback": {
+      "paused": false,
+      "readyState": 4,
+      "currentTime": 7.142411,
+      "seekableEnd": 606.8244630000004,
+      "bufferedAhead": 281.249413
+    },
+    "hls_decoding_and_clock_advance": true,
+    "stop_preserves_cover": true,
+    "source_released": true,
+    "page_errors": [],
+    "csp_errors": []
+  },
+  "starter_site_csp": {
+    "passed": true,
+    "modes": {
+      "mp3": {
+        "decoded_clock_advances": true,
+        "csp_errors": [],
+        "page_errors": [],
+        "start_seconds": 0.469,
+        "source_released": true,
+        "cover_retained": true,
+        "metadata_uses_text": true
+      },
+      "hls": {
+        "decoded_clock_advances": true,
+        "csp_errors": [],
+        "page_errors": [],
+        "start_seconds": 0.547,
+        "source_released": true,
+        "cover_retained": true,
+        "metadata_uses_text": true
+      }
+    }
+  },
+  "standalone_exe": {
+    "passed": true,
+    "standalone_exe_window_opened_and_closed": true,
+    "simple_flow_bundled": true,
+    "provider_fingerprint_dialog_bundled": true,
+    "all_recorded_installer_sources_match": true,
+    "starter_site_matches_source": true,
+    "no_private_site_or_config_in_runtime": true,
+    "embedded_payload_hash_verified": true,
+    "embedded_engine_hash_verified": true,
+    "exe_bytes": 19271299,
+    "exe_sha256": "99de566add2f315a683845ad68e9f592c199491aed5a9483dc317e946d6eadb5",
+    "runtime_sha256": "4edac900cd10c7212faaa51231cddec5f2f4504cea7a577e829abfae1a8a96c1",
+    "engine_sha256": "1b83bd8ac8d680d77aad2ff82aaf27d21fadf570a124a4f3a2c72a490bff1702",
+    "source_commit": "494ca7cc87b596e79a773644e57f33446f14c10c"
+  },
+  "limitations": [
+    "Public ACME and fresh provider Ubuntu manual flow remain a separate owner trial.",
+    "Native Safari HLS was not tested.",
+    "No new load-capacity or full runtime vulnerability audit.",
+    "Complete local HTTPS deployment preceded the final standalone CSP page check and IPv6 discovery unit change."
+  ]
+}

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><title>VachaCast — эфир</title>
+  <link rel="stylesheet" href="/admin/assets/bootstrap.css"><link rel="stylesheet" href="/admin/assets/admin.css"><link rel="stylesheet" href="/admin/assets/air.css">
+  <script src="/admin/assets/shell.js" defer></script>
+  <script src="/admin/assets/broadcast.js" defer></script>
+  <script src="/admin/assets/hls.js" defer></script>
+  <script src="/admin/assets/air-player.js" defer></script>
+  <script src="/admin/assets/air.js" defer></script>
+  <link rel="icon" type="image/png" href="/admin/assets/vachacast-icon.png">
+  <link rel="apple-touch-icon" href="/admin/assets/vachacast-icon.png">
+  
+</head>
+<body>
+  <header class="navbar admin-header bg-white px-3 px-md-4">
+    <a class="navbar-brand" href="/admin/air" title="VachaCast — эфир"><img class="admin-brand-logo" src="/admin/assets/vachacast-logo.png" alt="VachaCast" width="180" height="60"></a>
+    <div class="admin-header-right"><nav class="admin-header-nav" aria-label="Разделы админки"><a href="/admin/air" aria-current="page">Эфир</a><a href="/admin">Медиатека</a><a href="/admin/settings">Настройки</a><a href="/admin/about">О программе</a></nav>
+      <div id="header-session-actions" class="header-session-actions" hidden><a href="/" target="_blank" rel="noopener">Сайт</a><button id="logout" type="button">Выйти</button></div>
+    </div>
+  </header>
+  <main class="container-xl py-4 py-md-5">
+    <p id="air-boot" role="status" class="text-secondary">Подключаемся к эфиру…</p>
+    <section id="air-login" class="card login-card shadow-sm mx-auto" hidden aria-label="Вход в VachaCast">
+      <div class="card-body p-4 p-md-5"><img class="login-logo" src="/admin/assets/vachacast-logo.png" alt="VachaCast" width="280" height="94">
+        <form id="air-login-form"><label for="air-password" class="form-label">Пароль</label><input id="air-password" type="password" class="form-control login-control" autocomplete="current-password" maxlength="256" required>
+          <p id="air-login-error" class="small text-danger mt-2 mb-0" role="alert" hidden></p><button id="air-login-button" class="btn btn-primary login-control mt-4" type="submit">Войти</button>
+        </form>
+      </div>
+    </section>
+    <section id="air-workspace" hidden aria-labelledby="air-title">
+      <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap mb-4">
+        <div><p class="eyebrow text-secondary mb-1">ПРЯМО СЕЙЧАС</p><h1 id="air-title" class="h2 mb-0">Эфир</h1></div>
+        <button id="air-live-status" class="btn btn-outline-secondary btn-sm" type="button" data-broadcast-toggle aria-pressed="false" title="Поставить эфир на паузу" disabled>Проверяем эфир</button>
+      </div>
+      <p id="air-error" class="alert alert-warning" role="alert" hidden></p>
+      <section class="card shadow-sm mb-4" aria-labelledby="air-current-label">
+        <div class="card-body p-3 p-md-4">
+          <p id="air-current-label" class="eyebrow text-secondary mb-3">СЕЙЧАС ИГРАЕТ</p>
+          <div class="air-current">
+            <img id="air-current-cover" class="air-current-cover" src="/covers/fallback.svg" alt="">
+            <div class="air-current-details"><h2 id="air-current-title" class="h4 mb-1">Ожидаем данные</h2><p id="air-current-artist" class="text-secondary mb-2"></p><p id="air-current-origin" class="small text-secondary mb-2"></p><div id="air-progress-area" hidden><progress id="air-progress" class="air-progress" max="1" value="0" aria-label="Воспроизведение текущего трека"></progress><div class="d-flex justify-content-between small text-secondary"><span id="air-elapsed"></span><span id="air-remaining"></span></div></div></div>
+          </div>
+          <div id="air-player-bar" class="air-player-bar mt-4" data-mode="mp3">
+            <audio id="air-player" controls preload="none" aria-label="Слушать прямой MP3"></audio>
+            <div class="air-monitor-mode" aria-label="Режим только этого плеера"><span class="air-mode-mp3">MP3</span><label class="form-check form-switch mb-0"><input id="air-monitor-hls" class="form-check-input" type="checkbox" role="switch" aria-label="HLS только в плеере админки" aria-describedby="air-monitor-note"></label><span class="air-mode-hls">HLS</span></div>
+          </div>
+          <p id="air-monitor-note" class="small text-secondary mt-2 mb-0" role="status">Режим прослушивания только в этой админке.</p>
+        </div>
+      </section>
+      <div class="row g-4">
+        <div class="col-lg-6"><section class="card shadow-sm h-100" aria-labelledby="air-history-title">
+          <header class="card-header bg-white p-3 d-flex align-items-center justify-content-between"><h2 id="air-history-title" class="h5 mb-0">Что было</h2><span id="air-history-count" class="air-list-count">0 / 10</span></header>
+          <ol id="air-history" class="air-track-list" reversed></ol><p id="air-history-empty" class="text-secondary small p-4 mb-0" hidden>История появится после завершения первого трека.</p>
+        </section></div>
+        <div class="col-lg-6"><section class="card shadow-sm h-100" aria-labelledby="air-upcoming-title">
+          <header class="card-header bg-white p-3 d-flex align-items-center justify-content-between"><h2 id="air-upcoming-title" class="h5 mb-0">Что будет</h2><span id="air-upcoming-count" class="air-list-count">0 / 10</span></header>
+          <ol id="air-upcoming" class="air-track-list"></ol><p id="air-upcoming-empty" class="text-secondary small p-4 mb-0" hidden>В очереди пока нет доступных треков.</p>
+        </section></div>
+      </div>
+      <p id="air-delivery-note" class="small text-secondary mt-3 mb-0"></p>
+      <p class="small text-secondary mt-1 mb-0">Время — Москва. Начало будущих треков ориентировочное; очередь учитывает вставки и расписание.</p>
+      <p id="air-updated" class="small text-secondary mt-1 mb-0" role="status"></p>
+    </section>
+  </main>
+  <footer class="container-xl pb-4 small text-secondary">VachaCast · управление эфиром</footer>
+</body>
+</html>

@@ -1,0 +1,70 @@
+{
+  "date": "2026-11-28",
+  "public_station_changed": false,
+  "credential_rotation": {
+    "evidence": "credential-rotation-2026-11-28.json",
+    "passed": true
+  },
+  "comet": {
+    "version": "157.0.8103.51",
+    "monitor_passed": true,
+    "site_passed": true,
+    "mode": "headless",
+    "previous_navigation_failure_reproduced": false,
+    "root_cause_confirmed": false
+  },
+  "os_packages": {
+    "ffmpeg_observed": "7.1.5-0+deb13u1",
+    "icecast_observed": "2.4.4",
+    "full_container_scan": false,
+    "references": [
+      "https://security-tracker.debian.org/tracker/source-package/ffmpeg",
+      "https://security-tracker.debian.org/tracker/source-package/icecast2",
+      "https://icecast.org/news/"
+    ],
+    "reviewed": [
+      {
+        "id": "CVE-2026-125204",
+        "required_path": "WebP encoder cr_threshold plus resolution change across frames",
+        "application_path_found": false,
+        "basis": "cover output fixed at 600x600, one frame; cr_threshold is not configured"
+      },
+      {
+        "id": "CVE-2026-125205",
+        "required_path": "AV1 OBU / Annex B demuxing",
+        "application_path_found": false,
+        "basis": "import/image demuxer allowlists exclude these formats"
+      },
+      {
+        "id": "CVE-2026-135743",
+        "required_path": "dynaudnorm dynamic gausssize via command filters",
+        "application_path_found": false,
+        "basis": "no dynaudnorm/asendcmd/azmq configuration in engine"
+      },
+      {
+        "id": "CVE-2026-132177",
+        "package": "icecast2",
+        "exploitation_confirmed": false,
+        "limitation": "Debian lists affected source package; primary bug detail was unavailable"
+      }
+    ],
+    "upstream_icecast_2_4_4_support_ends": "2026-12-31",
+    "limitation": "Only selected official advisories were mapped to observed test tools; no claim that all runtime dependencies are safe"
+  },
+  "candidate_package": {
+    "archive": "artifacts/vachacast-audit-20261128-2d7201b-final.tar.gz",
+    "bytes": 4179354,
+    "sha256": "08798c549c55ffae64ec76d5b565a296154f9a569e001307a3292ed3e87b130f",
+    "all_members_verified": true,
+    "binary_sha256": "88692b4c1e456b1871eb1e22e5d43fa37e611119388cc106fc250992d108c9fb",
+    "yaml_parsed": true,
+    "isolated_project_name": true,
+    "loopback_ports": true,
+    "nonroot_and_hardening_preserved": true,
+    "bounded_logs_and_resources": true,
+    "docker_compose_config_verified": false,
+    "docker_built": false,
+    "docker_run": false,
+    "public_station_changed": false
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "checks": [
+    "Administration disabled when no password is configured",
+    "Owner login, cookies, CSP, closed library and static asset allowlist",
+    "CSRF, cross-origin upload, metadata, content-type and size rejection",
+    "MP3 upload imported without changing any file bytes",
+    "FLAC conversion, supplied metadata, Unicode search and single-import concurrency",
+    "Duplicate, wrong bitrate, VBR, truncated and non-audio files rejected",
+    "Uploaded playlists cannot fetch network URLs; oversized embedded artwork is rejected",
+    "Untagged MP3 accepted with manual fields and no audio rewrite",
+    "Failed and interrupted web uploads clean their temporary files",
+    "Real MP3 stream continues through imports; HLS health is fresh; source fixtures unchanged",
+    "Logout invalidates access and repeated failed logins are throttled"
+  ],
+  "imported_tracks": 3,
+  "mp3_source_bytes_unchanged": true,
+  "original_fixtures_unchanged": true,
+  "stream_bytes_observed": 229376,
+  "stream_errors": []
+}

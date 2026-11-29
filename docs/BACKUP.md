@@ -1,0 +1,49 @@
+# Backup, restore and migration
+
+SQLite runs in WAL mode. Never copy a live `pomexa.sqlite3` alone and ignore its
+WAL. Use the implemented Online Backup API:
+
+```sh
+docker compose -p vachacast -f /opt/vachacast/compose.json exec -T engine pomexa-engine backup /data/backup-YYYYMMDD.sqlite3
+```
+
+The destination must not exist. The CLI checks the resulting database with
+`PRAGMA integrity_check`; errors are failures, not a valid backup. Copy the
+verified backup out of the data directory to a separate protected location.
+Do not commit it to Git. The prototype does not schedule backups automatically.
+
+Back up the independent `library/`, `covers/`, `trash/` (when present), private
+configuration and the exact image/version manifest too. For a consistent
+whole-station snapshot, pause new imports and administrative edits/deletions.
+Authenticated HTTP mutations are now available. A cross-process maintenance lock
+for an atomic full-station snapshot remains future work. A database backup alone is not
+a backup of the audio or artwork.
+
+Restore only into a new isolated directory and a new Compose project:
+
+1. Keep the source station running and unchanged.
+2. Verify backup hashes and `integrity_check` in an isolated SQLite connection.
+3. Copy the audio, artwork, configuration and verified database into the new
+   data root. Do not copy HLS fragments; they are temporary runtime state.
+4. Set UID/GID 10001 ownership for writable data and restrict secret permissions.
+5. Configure unused ports, run `pomexa-engine check`, start the test station,
+   inspect current track/queue and test real MP3/HLS playback.
+6. Test rollback and only then plan any separately authorized public switch.
+
+Track file paths in the database are relative to the data root; no source code
+IP/domain/path edit is needed for migration. Port and source credentials are
+configuration. Interrupted playback is marked interrupted on startup; exact
+position resume and minimal-downtime parallel promotion are not implemented.
+
+Source of SQLite backup semantics: https://sqlite.org/backup.html
+
+Schema4 scheduler settings, shuffle cycles, completed-main counter and consumed
+one-shot state live in SQLite and are included by Online Backup. Restoring an
+older database can restore pending events that have since played: review dates
+and enabled flags in an isolated copy before starting the restored broadcaster.
+
+Schema5 broadcast_control is part of the SQLite backup, including owner pause
+intent and revision. Restoring a backup restores that intent. Keep the restored
+installation isolated until state and pending schedules have been checked.
+
+Schema6 station identity and the saved PBKDF2 password verifier are also included. An owner-only download is available in Settings and uses Online Backup/integrity_check; it is a metadata/settings database copy, without audio, artwork, private env or the station website. Protect it and review restored access, schedule and pause state before starting a restored instance. See SETTINGS.md.

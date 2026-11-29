@@ -1,0 +1,96 @@
+{
+  "date": "2026-11-28",
+  "public_station_changed": false,
+  "implementation_commit": "331c01b77a43ea36f3f2966241032f5bfc343ee2",
+  "engine_source_changed": false,
+  "test_host": "Ubuntu 26.04 LTS / WSL",
+  "checks": [
+    {
+      "script": "installer/test_installer.py",
+      "passed": true,
+      "tests": 9
+    },
+    {
+      "script": "installer/test_ssh.py",
+      "passed": true,
+      "tests": 4
+    }
+  ],
+  "deployment": {
+    "passed": true,
+    "public_station_changed": false,
+    "docker_bootstrap_tested": false,
+    "public_https_tested": false,
+    "synthetic_flac_upload": true,
+    "rotation_assignment": true,
+    "mp3_decoded": true,
+    "hls_segments_generated": true,
+    "secrets_excluded_from_build_context": true,
+    "empty_library_boot": true,
+    "owner_login_special_password": true,
+    "backup_integrity": true,
+    "isolated_restore": true,
+    "existing_install_refused": true,
+    "permissions_checked": true,
+    "anonymous_api_refused": true,
+    "compose_raw_password": true,
+    "engine_sha256": "88692b4c1e456b1871eb1e22e5d43fa37e611119388cc106fc250992d108c9fb"
+  },
+  "docker_bootstrap": {
+    "passed": true,
+    "docker_absent_before": true,
+    "official_repository_installation": true,
+    "fingerprint_verified": true,
+    "docker_version": "29.10.1",
+    "compose_version": [
+      5,
+      8,
+      1
+    ],
+    "systemd_started_docker": true,
+    "public_station_changed": false,
+    "test_services_stopped": true,
+    "saved_ip_forward_restored": true
+  },
+  "https_template": {
+    "passed": true,
+    "docker_official_key_fingerprint_verified": true,
+    "caddy_nonroot_configuration_validated": true,
+    "certificate_issuance_tested": false,
+    "docker_package_installation_tested": false
+  },
+  "gui_pages": {
+    "passed": true,
+    "requirements_page": true,
+    "connection_page": true,
+    "server_report": true,
+    "settings_page": true,
+    "plan_confirmation_reset": true,
+    "success_page": true,
+    "live_connection": false
+  },
+  "standalone_exe": {
+    "passed": true,
+    "standalone_exe_window_opened_and_closed": true,
+    "embedded_payload_hash_verified": true,
+    "embedded_agent_matches_source": true,
+    "all_recorded_installer_sources_match": true,
+    "exe_bytes": 19049172,
+    "exe_sha256": "c0c20dcdbad823c12b4f6f3a11bf22f6be6861c79634ede9b568f6d90489cd7a",
+    "runtime_sha256": "24dfc8f9944b61d03a0fbd94ac0de5a8c94243886360d2e1cb810f6b09657855",
+    "engine_sha256": "88692b4c1e456b1871eb1e22e5d43fa37e611119388cc106fc250992d108c9fb"
+  },
+  "final_payload_member_contents_match_tested_payload": true,
+  "payload_files": 425,
+  "installer_source_sha256": {
+    "wizard.py": "3a6ea235560fad66db3e91340af2639835b3682367f3112314803fe7ba19b8ae",
+    "remote_agent.py": "42755c79c0d95787df0925bf4aa1cd4e06b29a98248689b6a774ab25268808f4",
+    "build.py": "47b82d4e97d749e1e6667571c4ab0730155d8f521d3d322bb46ae6260a3603d0"
+  },
+  "limitations": [
+    "No real public DNS/ACME certificate issuance tested",
+    "OS-version matrix beyond the recorded WSL host not exercised",
+    "No Authenticode signature or public GitHub release",
+    "Runtime security advisories and long-load checks remain release work"
+  ]
+}

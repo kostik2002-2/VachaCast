@@ -1,0 +1,13 @@
+{
+  "crate": "valuable",
+  "version": "0.1.1",
+  "crate_sha256": "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65",
+  "source_commit": "9efc29b6e58cef28f6566a47aa7e142a55fead77",
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256": "ed60d479b8fd1f64e9cbc3de449a16a53ac1b3d1b6aeb9bf9d190a8e93061b44",
+      "url": "https://github.com/tokio-rs/valuable/blob/9efc29b6e58cef28f6566a47aa7e142a55fead77/LICENSE"
+    }
+  ]
+}

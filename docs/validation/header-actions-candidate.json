@@ -1,0 +1,41 @@
+{
+  "passed": true,
+  "deployed": false,
+  "views": [
+    {
+      "page": "/admin",
+      "width": 1440,
+      "no_overflow": true
+    },
+    {
+      "page": "/admin",
+      "width": 390,
+      "no_overflow": true
+    },
+    {
+      "page": "/admin",
+      "width": 320,
+      "no_overflow": true
+    },
+    {
+      "page": "/admin/air",
+      "width": 1440,
+      "no_overflow": true
+    },
+    {
+      "page": "/admin/air",
+      "width": 390,
+      "no_overflow": true
+    },
+    {
+      "page": "/admin/air",
+      "width": 320,
+      "no_overflow": true
+    }
+  ],
+  "automatic_air_refresh": true,
+  "header_links_both_pages": true,
+  "logout_both_pages_with_csrf": true,
+  "session_actions_hidden_when_logged_out": true,
+  "page_errors": []
+}

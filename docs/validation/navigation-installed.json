@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "version": "0.2.1",
+  "schema": 6,
+  "source_commit": "22b990bb5a23d3ae0b541312578c8a28c042162f",
+  "binary_sha256": "be4ab56fcfe1420df1e5d5effb7d3e1e48a2da63675c79d29f5bf6f2a9a31b86",
+  "browser": "Comet157.0.8103.51",
+  "header_stable_without_boot": true,
+  "no_navigation_session_fetch": true,
+  "warm_static_transfer_bytes": 0,
+  "viewport_widths": [
+    1440,
+    390,
+    320
+  ],
+  "pages_checked": 5,
+  "settings_and_credentials_preserved": true,
+  "catalog_sources_memberships_preserved": true,
+  "database_export_integrity": "ok",
+  "track_rows": 44,
+  "broadcast_before_and_after": {
+    "paused": false,
+    "revision": 6
+  },
+  "mp3_bytes_read": 32768,
+  "hls_decode_seconds": 5,
+  "native_audio_start_seconds": 7.484,
+  "owner_catalog_playlists_settings_broadcast_unchanged": true,
+  "site_media_covers_trash_env_unchanged": true,
+  "separate_public_station_unchanged": true,
+  "other_containers_unchanged": true,
+  "js_errors": [],
+  "csp_errors": []
+}

@@ -1,0 +1,31 @@
+[package]
+name = "pomexa-engine"
+version = "0.5.0"
+edition = "2024"
+license = "MIT"
+description = "Small experimental radio automation engine"
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+base64 = "0.22"
+bytes = "1"
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }
+rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream"] }
+rusqlite = { version = "=0.41.0", default-features = false, features = ["bundled", "backup", "cache", "fallible_uint"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+pbkdf2 = { version = "=0.12.2", default-features = false, features = ["hmac"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time", "signal", "fs", "sync", "process"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tower-http = { version = "0.6", features = ["fs", "set-header", "limit"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1

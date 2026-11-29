@@ -1,0 +1,182 @@
+{
+  "passed": true,
+  "modes": [
+    {
+      "seconds": 0,
+      "controls": null,
+      "start_intervals": [
+        10.033095359802246,
+        10.030192136764526,
+        10.032562494277954,
+        10.030398607254028,
+        10.030702352523804
+      ],
+      "both_tones_seconds": 0.02,
+      "wire_frames": 1971,
+      "sample_peak": 0.12503166496753693,
+      "hls_decode": true,
+      "outgoing_track_protected": null,
+      "original_library_unchanged": true
+    },
+    {
+      "seconds": 1,
+      "controls": null,
+      "start_intervals": [
+        9.00054407119751,
+        8.999771356582642,
+        9.000144958496094,
+        8.999374866485596,
+        8.999709367752075
+      ],
+      "both_tones_seconds": 0.84,
+      "wire_frames": 1803,
+      "sample_peak": 0.12503893673419952,
+      "hls_decode": true,
+      "outgoing_track_protected": true,
+      "original_library_unchanged": true
+    },
+    {
+      "seconds": 2,
+      "controls": null,
+      "start_intervals": [
+        8.00269603729248,
+        7.998798608779907,
+        7.99969220161438,
+        8.001097679138184,
+        7.9994189739227295
+      ],
+      "both_tones_seconds": 1.68,
+      "wire_frames": 1654,
+      "sample_peak": 0.12503893673419952,
+      "hls_decode": true,
+      "outgoing_track_protected": true,
+      "original_library_unchanged": true
+    },
+    {
+      "seconds": 3,
+      "controls": null,
+      "start_intervals": [
+        7.001673460006714,
+        7.00152063369751,
+        6.9989848136901855,
+        6.999727010726929,
+        7.000397205352783
+      ],
+      "both_tones_seconds": 2.52,
+      "wire_frames": 1501,
+      "sample_peak": 0.12503400444984436,
+      "hls_decode": true,
+      "outgoing_track_protected": true,
+      "original_library_unchanged": true
+    }
+  ],
+  "control_exercise": {
+    "live_1_0_3_changes": true,
+    "pause_2s_without_advance": true,
+    "stale_revision_rejected": true,
+    "interrupt_schedule": true,
+    "after_end_schedule": true,
+    "one_capture_connection": true
+  },
+  "rust_tests": 43,
+  "fmt": true,
+  "clippy_warnings_denied": true,
+  "binary_version": "0.3.0",
+  "static_binary_sha256": "2cff70effe4e8517a93c1fa7074ab2509a4511ef295f45d41a361a251c86fcbb",
+  "installation": {
+    "deployed": true,
+    "version": "0.3.0",
+    "schema": 7,
+    "source_commit": "1a9c58056564a9480f4a2255d6a1865e3d5a96a3",
+    "binary_sha256": "2cff70effe4e8517a93c1fa7074ab2509a4511ef295f45d41a361a251c86fcbb",
+    "prior_track_rows": 45,
+    "old_tables_preserved": 13,
+    "credentials_and_settings_preserved": true,
+    "broadcast_preserved": true,
+    "original_library_and_site_unchanged": true,
+    "other_containers_unchanged": true,
+    "public_station_unchanged": true,
+    "hls_decode_5s": true,
+    "audio_canary": {
+      "passed": true,
+      "synthetic_tracks": 2,
+      "starts": 14,
+      "intervals": [
+        3.001264810562134,
+        2.999946117401123,
+        2.9994966983795166,
+        3.0008795261383057,
+        2.9998245239257812
+      ],
+      "modes": [
+        {
+          "seconds": 3,
+          "intervals": [
+            3.001264810562134,
+            2.999946117401123,
+            2.9994966983795166,
+            3.0008795261383057,
+            2.9998245239257812
+          ]
+        },
+        {
+          "seconds": 1,
+          "intervals": [
+            5.000081539154053,
+            4.999736785888672
+          ]
+        },
+        {
+          "seconds": 2,
+          "intervals": [
+            3.999518394470215,
+            4.000148296356201
+          ]
+        }
+      ],
+      "memory_limit_mib": 256,
+      "cpu_limit": 0.5,
+      "pids_limit": 64,
+      "hls_decode": true,
+      "originals_unchanged": true,
+      "retry_errors": 0
+    }
+  },
+  "browser": {
+    "passed": true,
+    "browser": "Comet",
+    "browser_version": "157.0.8103.51",
+    "choices": [
+      {
+        "seconds": 1,
+        "saved": true,
+        "reload_persisted": true
+      },
+      {
+        "seconds": 2,
+        "saved": true,
+        "reload_persisted": true
+      },
+      {
+        "seconds": 3,
+        "saved": true,
+        "reload_persisted": true
+      },
+      {
+        "seconds": 0,
+        "saved": true,
+        "reload_persisted": true
+      }
+    ],
+    "default_restored": 0,
+    "owner_data_unchanged": true,
+    "widths": [
+      1440,
+      768,
+      390,
+      320
+    ],
+    "javascript_matches_source": true,
+    "errors": []
+  }
+}

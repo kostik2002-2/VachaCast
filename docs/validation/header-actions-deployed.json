@@ -1,0 +1,47 @@
+{
+  "passed": true,
+  "browser": "Comet",
+  "views": [
+    {
+      "page": "/admin",
+      "width": 1440,
+      "no_overflow": true
+    },
+    {
+      "page": "/admin",
+      "width": 390,
+      "no_overflow": true
+    },
+    {
+      "page": "/admin",
+      "width": 320,
+      "no_overflow": true
+    },
+    {
+      "page": "/admin/air",
+      "width": 1440,
+      "no_overflow": true
+    },
+    {
+      "page": "/admin/air",
+      "width": 390,
+      "no_overflow": true
+    },
+    {
+      "page": "/admin/air",
+      "width": 320,
+      "no_overflow": true
+    }
+  ],
+  "native_play_start_seconds": 7.453,
+  "browser_version": "157.0.8103.51",
+  "refresh_button_removed": true,
+  "automatic_air_updates": true,
+  "headings_only_live_badge": true,
+  "player_and_logout_in_header_both_pages": true,
+  "logout_both_pages_verified": true,
+  "air_logout_stops_audio": true,
+  "authenticated_header_visibility": true,
+  "no_catalog_or_playlist_changes": true,
+  "page_errors": []
+}

@@ -1,0 +1,60 @@
+# Laboratory example only. For a new VPS use docs/MANUAL-INSTALL.md and generated compose.json.
+name: pomexa-engine-test
+services:
+  engine:
+    image: pomexa-engine:0.1.0-test
+    build:
+      context: .
+      dockerfile: Dockerfile.runtime
+    user: "10001:10001"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 0.50
+    pids_limit: 64
+    ports: ["127.0.0.1:18880:18880"]
+    env_file: private/runtime.env
+    environment:
+      POMEXA_BIND: "0.0.0.0:18880"
+      POMEXA_DATA: /data
+      POMEXA_SITE: /site
+      POMEXA_ICECAST: icecast:8000
+      RUST_LOG: info
+    volumes: ["./data:/data", "./site:/site:ro"]
+    tmpfs: ["/tmp:size=16m,noexec,nosuid"]
+    depends_on:
+      icecast:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, curl, -fsS, --max-time, "3", http://127.0.0.1:18880/healthz]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: { max-size: 5m, max-file: "3" }
+  icecast:
+    image: pomexa-engine:0.1.0-test
+    user: "10001:10001"
+    command: [icecast2, -c, /config/icecast.xml]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 32
+    ports: ["127.0.0.1:18881:8000"]
+    volumes: ["./private/icecast.xml:/config/icecast.xml:ro"]
+    tmpfs: ["/tmp:size=8m,noexec,nosuid"]
+    healthcheck:
+      test: [CMD, curl, -fsS, --max-time, "3", http://127.0.0.1:8000/status-json.xsl]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: 5m, max-file: "3" }

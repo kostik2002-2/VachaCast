@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-28",
+  "version": "0.2.1",
+  "implementation_commit": "89615828b894ce1a3e6b5d5c0b94e73a5318935e",
+  "tests": {
+    "windows_unittest": {
+      "run": 26,
+      "passed": 24,
+      "skipped": 2,
+      "skipped_reason": "native Caddy not installed on Windows; unchanged Caddy code was tested on Linux in version 0.2"
+    },
+    "tk_version": "8.6.12",
+    "clipboard": {
+      "unicode_and_spaces": true,
+      "selection_replaced_once": true,
+      "masked_entry": true,
+      "button_and_context_menu": true,
+      "shift_insert": true,
+      "russian_physical_ctrl_a_v": true,
+      "english_physical_ctrl_a_v": true,
+      "clipboard_content_logged": false
+    },
+    "ssh": {
+      "encrypted_ephemeral_key_real_loopback_login": true,
+      "key_mode_server_password_requests": 0,
+      "key_only_server_reports_password_method_rejected": true,
+      "changed_host_key_refused": true,
+      "exception_text_not_echoed": true,
+      "real_target_gui_key_login": true,
+      "real_target_readonly_preflight": true,
+      "server_ssh_config_changed": false
+    },
+    "standalone_exe": {
+      "started_and_closed": true,
+      "embedded_sources_verified": true,
+      "runtime_sha256": "551dfa6db56b6a7dd0a3bdda86408b9f270391b1df08f91ab0ac33fa7e4b6a80",
+      "engine_sha256": "88692b4c1e456b1871eb1e22e5d43fa37e611119388cc106fc250992d108c9fb",
+      "exe_sha256": "49f6f4f0869a3a526d5e7ba1e0223e1d5721634aa8b12f9d587fbba92062061b",
+      "exe_bytes": 19070053
+    }
+  },
+  "limitations": [
+    "No fresh server deployment performed in this GUI/SSH fix iteration.",
+    "No Rust, server agent, audio or shared Caddy routing changes; prior tests are not presented as newly repeated.",
+    "An initial SSH banner timeout was observed but its cause was not established; subsequent verified key login and GUI preflight succeeded.",
+    "Only Windows Tk interaction tested; EXE remains unsigned and unpublished."
+  ]
+}

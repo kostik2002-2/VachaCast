@@ -1,0 +1,79 @@
+{
+  "date": "2026-11-27",
+  "build": {
+    "rust_tests": 48,
+    "fmt": true,
+    "clippy_warnings_denied": true,
+    "static_release": true,
+    "javascript_syntax": true
+  },
+  "install": {
+    "deployed": true,
+    "version": "0.4.0",
+    "schema": 8,
+    "source_commit": "6bc633e99b009fd913b5b1c9ebcd9d090de6baed",
+    "binary_sha256": "2c76dae7f99151c555c9bb8152bfa59b04525198ae5b3a476e3959f44c896983",
+    "image": "vachacast:0.4.0-test-6bc633e",
+    "tracks_before": 45,
+    "all_old_tables_preserved_by_migration": [
+      "admin_credentials",
+      "audio_settings",
+      "broadcast_control",
+      "delivery_settings",
+      "play_origins",
+      "playlist_settings",
+      "playlist_tracks",
+      "playlists",
+      "plays",
+      "queue",
+      "radio_settings",
+      "scheduler_state",
+      "shuffle_bags",
+      "track_sources",
+      "tracks"
+    ],
+    "existing_catalog_sources_memberships_preserved": true,
+    "owner_password_env_unchanged": true,
+    "settings_and_credentials_preserved": true,
+    "broadcast_before": {
+      "paused": false,
+      "revision": 6
+    },
+    "broadcast_after": {
+      "paused": false,
+      "revision": 6
+    },
+    "mp3_bytes_read": 32768,
+    "hls_decode_5s": true,
+    "public_station_unchanged": true,
+    "public_stream_readable": true,
+    "other_containers_unchanged": true,
+    "site_audio_covers_trash_unchanged": true,
+    "loopback_only": true,
+    "backup_integrity": "ok"
+  },
+  "browser": {
+    "passed": true,
+    "browser": "Comet",
+    "browser_version": "157.0.8103.51",
+    "absolute_stream_paths": [
+      "/listen/pomexa/radio.mp3",
+      "/hls/live.m3u8"
+    ],
+    "clipboard_both": true,
+    "denied_clipboard_selects_real_url": true,
+    "direct_mp3_bytes": 32768,
+    "hls_manifest": true,
+    "mobile_road_description_visible": true,
+    "widths": [
+      1440,
+      768,
+      390,
+      320
+    ],
+    "about_page_regression": true,
+    "owner_state_unchanged": true,
+    "asset_matches_source": true,
+    "errors": []
+  }
+}

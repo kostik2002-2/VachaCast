@@ -1,0 +1,230 @@
+{
+  "passed": true,
+  "scope": "offline prototype only; not installed into the engine",
+  "ffmpeg": "ffmpeg version N-122480-gcc8f392136-20260118 Copyright (c) 2000-2026 the FFmpeg developers",
+  "fresh_runs": 10,
+  "source_files_unchanged": true,
+  "identical_fresh_mp3": true,
+  "identical_fresh_decoded_pcm": true,
+  "rendered_output_as_source_rejected": true,
+  "clip_start_seconds": 30,
+  "clip_seconds": 12,
+  "fade_seconds": 2,
+  "fade_curve": "linear amplitude (tri/tri)",
+  "common_headroom_gain": 1,
+  "comparison_reference": "decoded source PCM with identical trim, headroom and crossfade; not the lossless recording master",
+  "fresh": [
+    {
+      "run": 1,
+      "mp3_sha256": "827aa195da605dfec04612d2bb981c3859a1965a8b0d84d80012a08b9f321498",
+      "samples_per_channel": 970200,
+      "snr_db": 32.294,
+      "error_rms_dbfs": -46.808,
+      "decoded_sample_peak": 0.667513,
+      "decoded_pcm_sha256": "a4505dab585614d8a1861c009fbee7a9256fbb8e859560e5184c6ed43e86c3ba"
+    },
+    {
+      "run": 2,
+      "mp3_sha256": "827aa195da605dfec04612d2bb981c3859a1965a8b0d84d80012a08b9f321498",
+      "samples_per_channel": 970200,
+      "snr_db": 32.294,
+      "error_rms_dbfs": -46.808,
+      "decoded_sample_peak": 0.667513,
+      "decoded_pcm_sha256": "a4505dab585614d8a1861c009fbee7a9256fbb8e859560e5184c6ed43e86c3ba"
+    },
+    {
+      "run": 3,
+      "mp3_sha256": "827aa195da605dfec04612d2bb981c3859a1965a8b0d84d80012a08b9f321498",
+      "samples_per_channel": 970200,
+      "snr_db": 32.294,
+      "error_rms_dbfs": -46.808,
+      "decoded_sample_peak": 0.667513,
+      "decoded_pcm_sha256": "a4505dab585614d8a1861c009fbee7a9256fbb8e859560e5184c6ed43e86c3ba"
+    },
+    {
+      "run": 4,
+      "mp3_sha256": "827aa195da605dfec04612d2bb981c3859a1965a8b0d84d80012a08b9f321498",
+      "samples_per_channel": 970200,
+      "snr_db": 32.294,
+      "error_rms_dbfs": -46.808,
+      "decoded_sample_peak": 0.667513,
+      "decoded_pcm_sha256": "a4505dab585614d8a1861c009fbee7a9256fbb8e859560e5184c6ed43e86c3ba"
+    },
+    {
+      "run": 5,
+      "mp3_sha256": "827aa195da605dfec04612d2bb981c3859a1965a8b0d84d80012a08b9f321498",
+      "samples_per_channel": 970200,
+      "snr_db": 32.294,
+      "error_rms_dbfs": -46.808,
+      "decoded_sample_peak": 0.667513,
+      "decoded_pcm_sha256": "a4505dab585614d8a1861c009fbee7a9256fbb8e859560e5184c6ed43e86c3ba"
+    },
+    {
+      "run": 6,
+      "mp3_sha256": "827aa195da605dfec04612d2bb981c3859a1965a8b0d84d80012a08b9f321498",
+      "samples_per_channel": 970200,
+      "snr_db": 32.294,
+      "error_rms_dbfs": -46.808,
+      "decoded_sample_peak": 0.667513,
+      "decoded_pcm_sha256": "a4505dab585614d8a1861c009fbee7a9256fbb8e859560e5184c6ed43e86c3ba"
+    },
+    {
+      "run": 7,
+      "mp3_sha256": "827aa195da605dfec04612d2bb981c3859a1965a8b0d84d80012a08b9f321498",
+      "samples_per_channel": 970200,
+      "snr_db": 32.294,
+      "error_rms_dbfs": -46.808,
+      "decoded_sample_peak": 0.667513,
+      "decoded_pcm_sha256": "a4505dab585614d8a1861c009fbee7a9256fbb8e859560e5184c6ed43e86c3ba"
+    },
+    {
+      "run": 8,
+      "mp3_sha256": "827aa195da605dfec04612d2bb981c3859a1965a8b0d84d80012a08b9f321498",
+      "samples_per_channel": 970200,
+      "snr_db": 32.294,
+      "error_rms_dbfs": -46.808,
+      "decoded_sample_peak": 0.667513,
+      "decoded_pcm_sha256": "a4505dab585614d8a1861c009fbee7a9256fbb8e859560e5184c6ed43e86c3ba"
+    },
+    {
+      "run": 9,
+      "mp3_sha256": "827aa195da605dfec04612d2bb981c3859a1965a8b0d84d80012a08b9f321498",
+      "samples_per_channel": 970200,
+      "snr_db": 32.294,
+      "error_rms_dbfs": -46.808,
+      "decoded_sample_peak": 0.667513,
+      "decoded_pcm_sha256": "a4505dab585614d8a1861c009fbee7a9256fbb8e859560e5184c6ed43e86c3ba"
+    },
+    {
+      "run": 10,
+      "mp3_sha256": "827aa195da605dfec04612d2bb981c3859a1965a8b0d84d80012a08b9f321498",
+      "samples_per_channel": 970200,
+      "snr_db": 32.294,
+      "error_rms_dbfs": -46.808,
+      "decoded_sample_peak": 0.667513,
+      "decoded_pcm_sha256": "a4505dab585614d8a1861c009fbee7a9256fbb8e859560e5184c6ed43e86c3ba"
+    }
+  ],
+  "feedback_negative_control": [
+    {
+      "generation": 2,
+      "mp3_sha256": "8d635302eb05debdc77fe2dbdad7a24c3e3c22218e8543beb57aab2f275ae365",
+      "samples_per_channel": 970200,
+      "snr_db": 30.316,
+      "error_rms_dbfs": -44.83,
+      "decoded_sample_peak": 0.67598,
+      "decoded_pcm_sha256": "798471efb19d36a58ce84321839fd964bc586746f39e9f6c3057aa3e908d3997"
+    },
+    {
+      "generation": 3,
+      "mp3_sha256": "cfad50b983cf5a3651acdab6338178efe2590bdc5be379dd6d5d3e2a7e102df9",
+      "samples_per_channel": 970200,
+      "snr_db": 29.176,
+      "error_rms_dbfs": -43.689,
+      "decoded_sample_peak": 0.676461,
+      "decoded_pcm_sha256": "cea27e1aba0d0de631ca718baa9364375b7f2345b59e5d4ec189c353b12b9c70"
+    },
+    {
+      "generation": 4,
+      "mp3_sha256": "212bc1e80cbfde57660582c87885c0883b9a329f9781acc5773ca293ba1b1430",
+      "samples_per_channel": 970200,
+      "snr_db": 28.421,
+      "error_rms_dbfs": -42.935,
+      "decoded_sample_peak": 0.681132,
+      "decoded_pcm_sha256": "6afc4e79cfdc7bef40da5e2653181d017bcd0ad38b394c09b3e92b09d4a0f5a4"
+    },
+    {
+      "generation": 5,
+      "mp3_sha256": "481647516e9fd32733b7bb6016b6f21787c63fcbe25a77967523d4911eb6c1d1",
+      "samples_per_channel": 970200,
+      "snr_db": 27.856,
+      "error_rms_dbfs": -42.37,
+      "decoded_sample_peak": 0.682067,
+      "decoded_pcm_sha256": "aa87d8863113a040a217e113e073dc2d41425f18e4dec90121c2fe5becd0c99b"
+    },
+    {
+      "generation": 6,
+      "mp3_sha256": "59c4868827fb4052f6f5b16b4dc39b68a4d6d38d1636a0af1eeb72298735e0a5",
+      "samples_per_channel": 970200,
+      "snr_db": 27.405,
+      "error_rms_dbfs": -41.919,
+      "decoded_sample_peak": 0.690649,
+      "decoded_pcm_sha256": "dcb1d25bd7f0a46d453c2eee613316fa8f6f1a83bce624536c4a4e11af4483b0"
+    },
+    {
+      "generation": 7,
+      "mp3_sha256": "b1da6bfc40fb277c45ca2a80f74fe803c5d12ebc304dd147e614ee7913342c83",
+      "samples_per_channel": 970200,
+      "snr_db": 27.011,
+      "error_rms_dbfs": -41.525,
+      "decoded_sample_peak": 0.698815,
+      "decoded_pcm_sha256": "680d6916622b1fb8a4ac6f0f11d27e82425d8e045257e73d39e1f438b0e395cb"
+    },
+    {
+      "generation": 8,
+      "mp3_sha256": "4f48b59906a6ea8ee29ab1b75c0a077d4861003f5685fb67352811d22ae94a43",
+      "samples_per_channel": 970200,
+      "snr_db": 26.651,
+      "error_rms_dbfs": -41.165,
+      "decoded_sample_peak": 0.717683,
+      "decoded_pcm_sha256": "866503781012c48411542833d17569dc85d5a29f1c3eaaabbc76b17b566af959"
+    },
+    {
+      "generation": 9,
+      "mp3_sha256": "f664d30c3b91df3a50350cf11973ae1249b9fdb1dcbfe4000efffc68f1d2f110",
+      "samples_per_channel": 970200,
+      "snr_db": 26.336,
+      "error_rms_dbfs": -40.85,
+      "decoded_sample_peak": 0.724154,
+      "decoded_pcm_sha256": "4e832bcee977a860230e009d7d8aa27beed844c6289dd5a6296c4fc401ceae7a"
+    },
+    {
+      "generation": 10,
+      "mp3_sha256": "827aad655d13bf15b869d1c16fb4ffff7425c6326ebcb79b36bda2a41e386a01",
+      "samples_per_channel": 970200,
+      "snr_db": 26.079,
+      "error_rms_dbfs": -40.593,
+      "decoded_sample_peak": 0.724154,
+      "decoded_pcm_sha256": "c0fcc17084858020c0466ae2ffa2614ef104d72a7afebd60913b22f77a8f1716"
+    }
+  ],
+  "single_pass_comparisons": [
+    {
+      "sample": 1,
+      "samples_per_channel": 529200,
+      "snr_db": 31.998,
+      "error_rms_dbfs": -43.637,
+      "decoded_sample_peak": 0.667513,
+      "decoded_pcm_sha256": "9f067529d7f6ca21c1bc08c41c40e1e6f194200afd1302731887172f6e08c9de"
+    },
+    {
+      "sample": 2,
+      "samples_per_channel": 529200,
+      "snr_db": 43.019,
+      "error_rms_dbfs": -65.853,
+      "decoded_sample_peak": 0.464268,
+      "decoded_pcm_sha256": "6b4261a63a12ea60ca2b780b619728ccb64d17c063aa51cf88eaaf4931a750c7"
+    }
+  ],
+  "variants": [
+    {
+      "fade_seconds": 0.5,
+      "file": "crossfade-0.5s.mp3",
+      "samples": 1036350
+    },
+    {
+      "fade_seconds": 4,
+      "file": "crossfade-4s.mp3",
+      "samples": 882000
+    }
+  ],
+  "elapsed_seconds": 24.594,
+  "limits": [
+    "Numerical SNR/error are not perceptual quality percentages or proof of inaudibility.",
+    "Only these two12-second excerpts and this FFmpeg build were measured.",
+    "No continuous station mixer, scheduler, pause/resume or live HLS integration tested here.",
+    "Source PCM decoding, one extra MP3 encoding and correct mixing can change the outgoing audio; fresh renders do not remove that one-generation difference."
+  ],
+  "remote_library_and_metadata_unchanged": true,
+  "engine_not_restarted": true
+}

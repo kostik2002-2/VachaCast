@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-28",
+  "installer_version": "0.2.0",
+  "implementation_commit": "9456f0304406611990a72717be4666dae3a9f0ad",
+  "engine_sha256": "88692b4c1e456b1871eb1e22e5d43fa37e611119388cc106fc250992d108c9fb",
+  "runtime_sha256": "fb10dd512d0f084e3a3960e66ff962b9f10559ee993ee2328dbc93a6c32d77d9",
+  "exe_sha256": "07f01be7d01e3080f8f8c6223d2050e78612affe40a19a290dba7cc8d7a8da86",
+  "exe_bytes": 19066755,
+  "tests": {
+    "windows": {
+      "run": 19,
+      "passed": 17,
+      "skipped": 2
+    },
+    "linux_caddy_2_6_2": {
+      "run": 6,
+      "passed": 6,
+      "skipped": 0
+    },
+    "ssh_site_upload_and_partial_failure_cleanup": true,
+    "caddy_route_invariant": true,
+    "caddy_backup_hash_and_mode": true,
+    "caddy_http_stream_survives_reload_and_rollback": true,
+    "caddy_other_routes_preserved": true,
+    "caddy_admin_path_denied": true,
+    "caddy_concurrent_edits_not_overwritten": true,
+    "zip_traversal_links_secrets_duplicates_denied": true,
+    "standalone_exe_opened_and_closed": true,
+    "embedded_sources_and_runtime_verified": true,
+    "gui_site_step_plan_and_buttons": true,
+    "browser": {
+      "engine": "Chrome",
+      "version": "158.0.8127.38",
+      "fixture": "synthetic MP3 with pre-existing HLS reserve and timeline metadata",
+      "prefix": "/test",
+      "all_requests_inside_prefix": true,
+      "mp3": true,
+      "hls": true,
+      "hls_measured_lag_seconds": 599.2813910045351,
+      "all_five_covers_preserved_on_stop": true,
+      "resources_released": true,
+      "resume_and_offline_recovery": true,
+      "slow_artwork_startup_and_retry": true,
+      "widths": [
+        1440,
+        390
+      ],
+      "page_errors": []
+    },
+    "isolated_import_deployment": {
+      "passed": true,
+      "real_site_import": true,
+      "site_http_matches_disk": true,
+      "technical_downloads_excluded": true,
+      "synthetic_flac_upload": true,
+      "rotation_assignment": true,
+      "mp3_decoded": true,
+      "hls_segments_generated": true,
+      "secrets_excluded_from_build_context": true,
+      "empty_library_boot": true,
+      "owner_login_special_password": true,
+      "backup_integrity": true,
+      "isolated_restore": true,
+      "existing_install_refused": true,
+      "permissions_checked": true,
+      "anonymous_api_refused": true,
+      "compose_raw_password": true,
+      "docker_bootstrap_repeated": false,
+      "public_https": false
+    },
+    "tested_runtime_files_match_release": 425,
+    "test_lab_cleaned_and_original_local_services_restored": true
+  },
+  "limitations": [
+    "No fresh installation performed on the public radio server; the owner will run the wizard.",
+    "The complete shared-proxy installation is covered by component tests; public ACME and a full ten-minute HLS accumulation were not repeated.",
+    "WebSocket continuity across Caddy reload is not guaranteed.",
+    "The EXE is unsigned and is a local candidate; nothing was published to GitHub.",
+    "Rust/audio logic unchanged; prior Rust validation was not rerun for Python-only changes."
+  ]
+}

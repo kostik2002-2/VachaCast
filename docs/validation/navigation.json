@@ -1,0 +1,76 @@
+{
+  "passed": true,
+  "checks": [
+    "HTTP: authenticated header/workspace bootstrap, safe Unicode/base64, protected303, API401/CSRF403, HTML/API no-store, fingerprinted immutable assets and ETag304",
+    "Chromium: real header clicks under150ms/128KiBps, no auth fetch/redirect/full-page boot/header disappearance, warm assets transfer0; all5 pages at1440/390/320, back preserves unsaved data, no open redirect, logout/relogin guards"
+  ],
+  "navigation_timings_including_networkidle": [
+    {
+      "path": "/admin/about",
+      "seconds": 3.266
+    },
+    {
+      "path": "/admin",
+      "seconds": 1.148
+    },
+    {
+      "path": "/admin/air",
+      "seconds": 1.118
+    },
+    {
+      "path": "/admin/settings",
+      "seconds": 0.904
+    },
+    {
+      "path": "/admin/about",
+      "seconds": 0.7
+    },
+    {
+      "path": "/admin",
+      "seconds": 1.143
+    }
+  ],
+  "warm_assets": [
+    {
+      "name": "bootstrap.css?v=74c109d04431e125",
+      "transfer": 0
+    },
+    {
+      "name": "admin.css?v=74c109d04431e125",
+      "transfer": 0
+    },
+    {
+      "name": "shell.js?v=74c109d04431e125",
+      "transfer": 0
+    },
+    {
+      "name": "broadcast.js?v=74c109d04431e125",
+      "transfer": 0
+    },
+    {
+      "name": "admin.js?v=74c109d04431e125",
+      "transfer": 0
+    },
+    {
+      "name": "vachacast-logo.png?v=74c109d04431e125",
+      "transfer": 0
+    }
+  ],
+  "version": "0.2.1",
+  "schema": 6,
+  "unit_tests": 37,
+  "clippy": "all-targets -D warnings passed",
+  "static_binary_sha256": "be4ab56fcfe1420df1e5d5effb7d3e1e48a2da63675c79d29f5bf6f2a9a31b86",
+  "settings_password_backup_regression": true,
+  "audio_regression": {
+    "passed": true,
+    "checks": [
+      "Authenticated CSRF/revision control; 12-second pause exceeds source timeout without ending current play, advancing queue/counter/HLS; resume same frame clock and play",
+      "Schedule stays pending while paused and plays once after resume; MP3/HLS remain available",
+      "Paused intent survives restart; no new play until explicit resume; graceful shutdown while paused",
+      "Both-page right navigation, new-tab player, live red/green toggle and tooltips, cross-tab sync, frozen progress and local audio pause/resume, 1440/390/320 no overflow"
+    ],
+    "frames": 920,
+    "source_bytes_unchanged": true
+  }
+}

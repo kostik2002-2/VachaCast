@@ -1,0 +1,151 @@
+{
+  "date": "2026-11-27",
+  "deployed": true,
+  "version": "0.2.0",
+  "schema": 6,
+  "source_commit": "00f76c0a26f37635abd542af080e82a1c16d4788",
+  "binary_sha256": "22795c1c2f516a8f08132f5df26461a41fc82a09b71f4856555ef3ad59599afe",
+  "backup_integrity": "ok",
+  "old_table_names_preserved": [
+    "broadcast_control",
+    "play_origins",
+    "playlist_settings",
+    "playlist_tracks",
+    "playlists",
+    "plays",
+    "queue",
+    "scheduler_state",
+    "shuffle_bags",
+    "track_sources",
+    "tracks"
+  ],
+  "track_records_preserved": 44,
+  "catalog_sources_memberships_preserved": true,
+  "owner_password_unchanged": true,
+  "stored_credentials_created": false,
+  "broadcast_before": {
+    "paused": false,
+    "revision": 6
+  },
+  "broadcast_after": {
+    "paused": false,
+    "revision": 6
+  },
+  "mp3_bytes_read": 32768,
+  "hls_decode_5s": true,
+  "public_station_unchanged": true,
+  "other_containers_unchanged": true,
+  "site_audio_covers_trash_unchanged": true,
+  "loopback_only": true,
+  "comet": {
+    "passed": true,
+    "browser": "Comet",
+    "deployed": true,
+    "views": [
+      {
+        "page": "/admin/settings",
+        "width": 1440,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/settings",
+        "width": 390,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/settings",
+        "width": 320,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/about",
+        "width": 1440,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/about",
+        "width": 390,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/about",
+        "width": 320,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin",
+        "width": 1440,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin",
+        "width": 390,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin",
+        "width": 320,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/air",
+        "width": 1440,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/air",
+        "width": 390,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/air",
+        "width": 320,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/tracks/:id",
+        "width": 1440,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/tracks/:id",
+        "width": 390,
+        "sticky": true,
+        "no_overflow": true
+      },
+      {
+        "page": "/admin/tracks/:id",
+        "width": 320,
+        "sticky": true,
+        "no_overflow": true
+      }
+    ],
+    "backup_track_rows": 44,
+    "native_audio_start_seconds": 7.454,
+    "browser_version": "157.0.8103.51",
+    "settings_and_about_loaded": true,
+    "original_password_works": true,
+    "password_not_changed": true,
+    "backup_download_integrity": true,
+    "exact_brand_assets": true,
+    "automatic_air_updates": true,
+    "player_new_tab": true,
+    "owner_catalog_playlists_settings_broadcast_unchanged": true,
+    "no_catalog_mutations": true,
+    "errors": [],
+    "csp_errors": []
+  }
+}

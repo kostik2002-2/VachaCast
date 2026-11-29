@@ -1,0 +1,14 @@
+**
+!Dockerfile.runtime
+!LICENSE
+!NOTICE
+!admin/
+admin/**
+!admin/vendor/
+admin/vendor/**
+!admin/vendor/bootstrap.LICENSE
+!admin/vendor/bootstrap-icons.LICENSE
+!admin/vendor/hls.LICENSE
+!artifacts/
+artifacts/**
+!artifacts/pomexa-engine

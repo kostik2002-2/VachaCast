@@ -1,0 +1,51 @@
+{
+  "monitor": {
+    "passed": true,
+    "headless": true,
+    "public_station_changed": false,
+    "browser_version": "157.0.8103.51",
+    "actual_mp3_and_hls_audio": true,
+    "hls_delay_seconds": 599.9921000976562,
+    "switch_on_right_in_gray_bar": true,
+    "no_station_mutations": true,
+    "owner_monitor_excluded_from_statistics": true,
+    "selection_persists_locally": true,
+    "second_browser_defaults_mp3": true,
+    "paused_switch_does_not_autoplay": true,
+    "cold_hls_waits_and_recovers": true,
+    "rapid_switch_cancels_stale_load": true,
+    "protected_routes_and_logout": true,
+    "widths": [
+      1440,
+      768,
+      390,
+      320
+    ],
+    "errors": []
+  },
+  "site": {
+    "passed": true,
+    "headless": true,
+    "public_station_changed": false,
+    "cold_hls_waits_for_all_five_images": true,
+    "slow_artwork_keeps_splash": true,
+    "startup_failure_retry": true,
+    "browser_version": "157.0.8103.51",
+    "actual_site_button": true,
+    "mp3_stopped_gallery_preserved": true,
+    "hls_stopped_gallery_preserved": true,
+    "all_five_covers_decoded": true,
+    "title_and_progress_preserved": true,
+    "hls_audio_and_prefetch_released": true,
+    "stop_over_poll_interval": true,
+    "resume_tracks_refresh": true,
+    "offline_stopped_gallery_preserved": true,
+    "repeated_stop_resume": true,
+    "explicit_cleanup_revokes_urls": true,
+    "widths": [
+      1440,
+      390
+    ],
+    "errors": []
+  }
+}
