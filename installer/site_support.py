@@ -151,6 +151,12 @@ def adapt_vachacast_site(dest, public_url=""):
             if text.count(before) != 1:
                 raise SiteError("Неизвестная версия сайта: автоматическая адаптация остановлена (" + name + ")")
             text = text.replace(before, after)
+        if name == "js/stream-playback.js":
+            for route in ("/listen/vachacast/radio.mp3", "/listen/pomexa/radio.mp3"):
+                check = "value.mp3!==" + repr(route)
+                if text.count(check) > 1:
+                    raise SiteError("Неоднозначная проверка адреса потока")
+                text = text.replace(check, "!['/listen/vachacast/radio.mp3','/listen/pomexa/radio.mp3'].includes(value.mp3)")
         prepared[p] = text
     index = (dest / "index.html").read_text(encoding="utf-8")
     if index.count("</head>") != 1 or "vachacast-site-base.js" in index:

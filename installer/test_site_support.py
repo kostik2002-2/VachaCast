@@ -85,7 +85,7 @@ class SiteTests(unittest.TestCase):
                     '<link href="https://cdn.example.org/theme.css"></head>', encoding="utf-8")
                 sources = {
                     "app.js": "const API = '/api/nowplaying/pomexa';\nconst STREAM = '/listen/pomexa/radio.mp3';\nfetch('/future.json');\nnew URL(art, location.origin)",
-                    "stream-playback.js": "fetch('/api/playback');\nconst value={mp3:value.mp3,hls:value.hls};",
+                    "stream-playback.js": "fetch('/api/playback');\nconst value={mp3:value.mp3,hls:value.hls};\nif(value.mp3!=='/listen/pomexa/radio.mp3')throw new Error('invalid');",
                     "segment-cache.js": "new URL('/hls/live.m3u8', location.href);\nnew URL('/hls/', location.href)",
                     "playback-view.js": "fetch(path, {});\nfetch('/api/playback/gallery'+query)"
                 }
@@ -99,6 +99,9 @@ class SiteTests(unittest.TestCase):
                 app = (root / "js/app.js").read_text(encoding="utf-8")
                 self.assertIn("window.VachaCastSiteURL('/api/nowplaying')", app)
                 self.assertIn("window.VachaCastSiteURL('/listen/vachacast/radio.mp3')", app)
+                playback = (root / "js/stream-playback.js").read_text(encoding="utf-8")
+                self.assertNotIn("value.mp3!==", playback)
+                self.assertIn("!['/listen/vachacast/radio.mp3','/listen/pomexa/radio.mp3'].includes(value.mp3)", playback)
 
     def test_unknown_player_not_rewritten(self):
         with tempfile.TemporaryDirectory() as d:

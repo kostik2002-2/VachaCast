@@ -76,7 +76,7 @@
       const response=await fetch('/api/playback',{cache:'no-store',signal:AbortSignal.timeout(6000)});
       if(!response.ok)throw new Error('Не удалось получить настройки плеера.');
       const value=await response.json();
-      if(!['mp3','hls'].includes(value.settings?.mode) || value.delay_seconds!==(value.settings.mode==='hls'?600:0) || value.mp3!=='/listen/vachacast/radio.mp3' || value.hls!=='/hls/live.m3u8')throw new Error('Некорректные настройки плеера.');
+      if(!['mp3','hls'].includes(value.settings?.mode) || value.delay_seconds!==(value.settings.mode==='hls'?600:0) || !['/listen/vachacast/radio.mp3','/listen/pomexa/radio.mp3'].includes(value.mp3) || value.hls!=='/hls/live.m3u8')throw new Error('Некорректные настройки плеера.');
       const changed=settings && settings.mode!==value.settings.mode,wasReady=ready;
       if(changed || (settings?.mode==='hls' && ready && !value.ready))reset();
       settings={...value.settings,delay_seconds:value.delay_seconds,mp3:value.mp3,hls:value.hls};ready=value.ready===true;lastRefresh=Date.now();
