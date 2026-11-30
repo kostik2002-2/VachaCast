@@ -3,6 +3,9 @@
 /private/
 /site/
 /artifacts/
+/release/
+/.venv/
+/НАЧАТЬ-ЗДЕСЬ.md
 /vendor/
 /rust-licenses/
 *.db*
