@@ -14,8 +14,14 @@
   const colors=[[170,24,51],[190,28,56],[91,53,123]];
   const bands=[{y:-.09,amp:18,strength:.26,phase:.4},{y:0,amp:23,strength:.37,phase:2.5},{y:.09,amp:20,strength:.24,phase:4.5}];
   const motion=colors.map(()=>({shift:0,goalShift:0,size:1,goalSize:1,tint:0,goalTint:0,next:0}));
+  // Build the long, smooth tail once; no per-frame filters or extra layers.
+  const tailProfile=Array.from({length:65},(_,i)=>{
+    const t=i/64,edge=Math.min(1,t/.12,(1-t)/.12);
+    const feather=edge*edge*edge*(edge*(edge*6-15)+10);
+    return {t,alpha:Math.exp(-.5*((t-.5)/.145)**2)*feather};
+  });
   const sprites=colors.map(()=>{
-    const image=document.createElement('canvas');image.width=1;image.height=256;
+    const image=document.createElement('canvas');image.width=1;image.height=512;
     return {image,ctx:image.getContext('2d'),hue:''};
   });
   const lerp=(a,b,f)=>a+(b-a)*f;
@@ -28,13 +34,9 @@
   function spriteFor(index,hue){
     const sprite=sprites[index];
     if(sprite.hue!==hue){
-      const paint=sprite.ctx,grad=paint.createLinearGradient(0,0,0,256);
-      grad.addColorStop(0,'rgba('+hue+',0)');
-      grad.addColorStop(.28,'rgba('+hue+',.68)');
-      grad.addColorStop(.55,'rgba('+hue+',1)');
-      grad.addColorStop(.89,'rgba('+hue+',.19)');
-      grad.addColorStop(1,'rgba('+hue+',0)');
-      paint.clearRect(0,0,1,256);paint.fillStyle=grad;paint.fillRect(0,0,1,256);
+      const paint=sprite.ctx,grad=paint.createLinearGradient(0,0,0,512);
+      for(const {t,alpha} of tailProfile)grad.addColorStop(t,'rgba('+hue+','+alpha+')');
+      paint.clearRect(0,0,1,512);paint.fillStyle=grad;paint.fillRect(0,0,1,512);
       sprite.hue=hue;
     }
     return sprite.image;
@@ -119,7 +121,8 @@
         if(alpha<.004)continue;
         const strandLength=length*(.48+.52*Math.sin(moving*17+band.phase+(!playing?idlePhase*.5:0))**2);
         ctx.globalAlpha=alpha;
-        ctx.drawImage(image,x,crest-strandLength*.57,step+2,strandLength*1.07);
+        const span=strandLength*1.75,peak=crest+strandLength*.0185;
+        ctx.drawImage(image,x,peak-span*.5,step+2,span);
       }
     }
     ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';monitor.frames++;monitor.targetFPS=targetFPS();
