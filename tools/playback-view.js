@@ -34,13 +34,28 @@
     for (const cue of cues) { if(cue.time>time+.001)break; selected=cue; }
     return selected ? {...selected,elapsed:Math.max(0,Math.min(selected.duration,selected.elapsed_seconds+time-selected.time))} : null;
   }
-  if (typeof module!=='undefined' && module.exports) { module.exports={parseTimeline,selectCue}; return; }
+  function isJingle(row) {
+    const playlist=row?.playlist;
+    const label=typeof playlist==='string'?playlist:playlist?.name||'';
+    return row?.is_jingle===true || playlist?.is_jingle===true || /^(jingles?|джинглы|джингл)$/i.test(String(label).trim());
+  }
+  function musicOnly(value) {
+    const original=value.now_playing||{};
+    const duringJingle=isJingle(original);
+    const past=(value.song_history||[]).filter(row=>row.song?.id&&!isJingle(row));
+    let current=duringJingle?past.shift():original;
+    if(!current?.song)current={song:{id:'music-pending',artist:'',title:'Ожидаем музыкальный трек',album:'',art:''},played_at:0,duration:0,elapsed:0,remaining:0,playlist:'Music'};
+    else if(duringJingle)current={...current,elapsed:Number(current.duration)||0,remaining:0};
+    const distinct=rows=>{const seen=new Set([current.song.id]);return rows.filter(row=>row.song?.id&&!isJingle(row)&&!seen.has(row.song.id)&&(seen.add(row.song.id),true));};
+    return {...value,now_playing:current,song_history:distinct(past),upcoming:distinct(value.upcoming||[]),during_jingle:duringJingle};
+  }
+  if (typeof module!=='undefined' && module.exports) { module.exports={parseTimeline,selectCue,isJingle,musicOnly}; return; }
   const audio=document.querySelector('#live-audio');
   const timelines=new Map(), positions=new Map(), covers=new Map(), pending=new Set(), jobs=[], blobs=new Set();
   const limit=12*1024*1024;
   const contexts=new Map(), contextRequests=new Map(), pinned=new Set();
   let preview=null;
-  let hls=null, active=false, generation=0, coverBytes=0, workers=0, controller=null, previousKey='', retained=null;
+  let hls=null, active=false, generation=0, coverBytes=0, workers=0, controller=null, previousKey='', retained=null, lastPresentation=null;
   const key=url=>new URL(url,location.href).href;
   function pump() {
     while(active && workers<4 && jobs.length) {
@@ -84,13 +99,15 @@
     contextRequests.set(id,task);return task;
   }
   function decorate(value) {
+    value=musicOnly(value);
     const current=value.now_playing.song;
     const distinct=rows=>{const seen=new Set([current.id]);return rows.filter(r=>r.song?.id&&!seen.has(r.song.id)&&(seen.add(r.song.id),true));};
     const past=distinct(value.song_history), future=distinct(value.upcoming);
     pinned.clear();
     for(const song of [...past.slice(0,2).map(r=>r.song),current,...future.slice(0,2).map(r=>r.song)])pinned.add(song.art);
     const row=r=>({...r,song:artwork(r.song)});
-    return {...value,now_playing:row(value.now_playing),song_history:past.map(row),upcoming:future.map(row)};
+    lastPresentation={...value,now_playing:row(value.now_playing),song_history:past.map(row),upcoming:future.map(row)};
+    return lastPresentation;
   }
 
   function allCues() {
@@ -113,7 +130,7 @@
   function clear({preserveView=false}={}) {
     // Capture before the transport resets media time or detaches MediaSource.
     if(preserveView){const cue=current();if(cue)retained={cue,snapshot:api.snapshot()};}
-    else {retained=null;preview=null;contexts.clear();pinned.clear();}
+    else {retained=null;preview=null;lastPresentation=null;contexts.clear();pinned.clear();}
     active=false;generation++;controller?.abort();hls=null;timelines.clear();positions.clear();jobs.length=0;pending.clear();workers=0;
     // The stopped gallery still owns these URLs; keep the bounded artwork cache.
     if(!preserveView){for(const url of blobs)URL.revokeObjectURL(url);blobs.clear();covers.clear();coverBytes=0;}
@@ -129,25 +146,31 @@
       for(const e of value.events)queueCover(e.song.art);
     },
     isArtworkURL(url){return blobs.has(url);},
+    isJingle,musicOnly,
+    async direct(value,{signal}={}){
+      if(!value.now_playing?.song)return musicOnly(value);
+      let context=await contextFor(null,signal);
+      const matches=()=>context.now_playing.song.id===value.now_playing.song.id && Math.abs(context.now_playing.played_at-value.now_playing.played_at)<1;
+      if(!matches()){contexts.delete('preview');context=await contextFor(null,signal);}
+      const current=matches()?{...value.now_playing,playlist:context.now_playing.playlist,is_jingle:context.now_playing.is_jingle}:context.now_playing;
+      return musicOnly({...value,now_playing:current,song_history:context.song_history,upcoming:context.upcoming});
+    },
     async presentation({signal}={}){
       const cue=current();
       if(!cue && retained)return retained.snapshot;
       if(cue){await contextFor(cue.play_id,signal);return api.snapshot();}
       preview=await contextFor(null,signal);return decorate(preview);
     },
-    progress(){const cue=current()||retained?.cue;return cue?{elapsed:cue.elapsed,duration:cue.duration}:{elapsed:0,duration:0};},
+    progress(){const value=api.snapshot().now_playing;return {elapsed:Number(value?.elapsed)||0,duration:Number(value?.duration)||0};},
     snapshot(){
       const cues=allCues(), cue=selectCue(cues,audio.currentTime);
       if(!cue && retained)return retained.snapshot;
       if(!cue && preview)return decorate(preview);
-      if(!cue)return {now_playing:{song:{id:'hls-pending',artist:'Радио',title:'Ожидаем метаданные HLS',album:'',art:''},played_at:0,duration:0,elapsed:0},song_history:[],upcoming:[],is_online:false};
+      if(!cue)return {now_playing:{song:{id:'hls-pending',artist:'Радио',title:'Ожидаем данные эфира',album:'',art:''},played_at:0,duration:0,elapsed:0},song_history:[],upcoming:[],is_online:false};
       retained=null;
-      const distinct=[];
-      for(const e of cues)if(distinct.at(-1)?.play_id!==e.play_id)distinct.push(e);
-      const index=distinct.findIndex(e=>e.play_id===cue.play_id);
-      const row=e=>({song:e.song,play_id:e.play_id,played_at:e.played_at,playlist:'Music',duration:e.duration});
       const context=contexts.get(cue.play_id)?.data;
-      return decorate({now_playing:{...row(cue),elapsed:cue.elapsed,remaining:Math.max(0,cue.duration-cue.elapsed)},song_history:context?.song_history||distinct.slice(0,index).reverse().slice(0,10).map(row),upcoming:context?.upcoming||distinct.slice(index+1,index+11).map(row),is_online:true});
+      if(!context)return lastPresentation||musicOnly({now_playing:null,song_history:[],upcoming:[],is_online:false});
+      return decorate({...context,now_playing:{...context.now_playing,song:cue.song,play_id:cue.play_id,played_at:cue.played_at,duration:cue.duration,elapsed:cue.elapsed,remaining:Math.max(0,cue.duration-cue.elapsed)},is_online:true});
     },
     statusText(){
       const cue=current()||retained?.cue;if(!cue)return '● HLS · метаданные пока недоступны';

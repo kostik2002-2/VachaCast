@@ -26,9 +26,14 @@ const context = {Uint8Array, DataView, TextDecoder, URL, AbortController,
   location: {href: 'http://lab.invalid/'}, navigator: {onLine: true},
   document: {querySelector: () => audio},
   setInterval: () => 0,
-  fetch: async () => {
+  fetch: async path => {
     requests++;
     if (offline) throw Error('Disconnected');
+    if(path.startsWith('/api/playback/gallery')) {
+      const play=Number(new URL(path,'http://lab.invalid').searchParams.get('play_id'))||1;
+      const row=n=>({play_id:n,played_at:n*100,duration:30,playlist:'Music',song:song(n)});
+      return {ok:true,json:async()=>({now_playing:row(play),song_history:play>1?[row(play-1)]:[],upcoming:[row(play+1)],is_online:true})};
+    }
     return {ok: true, blob: async () => new Blob(['fixture'], {type: 'image/webp'})};
   },
 };
@@ -44,6 +49,7 @@ const hls = {latestLevelDetails: {fragments: [first, second]}};
   api.ingest(first.url, tag([event(1, 0, 0)]));
   api.ingest(second.url, tag([event(1, 0, 6), event(2, 3, 0)]));
   await new Promise(resolve => setImmediate(resolve));
+  await api.presentation();
   assert.equal(api.progress().elapsed, 4);
   audio.paused = true;
   const frozen = api.progress().elapsed;
@@ -53,10 +59,12 @@ const hls = {latestLevelDetails: {fragments: [first, second]}};
   // A paused listener still has old audio buffered when the live window moves.
   hls.latestLevelDetails.fragments = [second];
   assert.equal(api.debug()?.play_id, 1, 'sliding manifest must retain buffered metadata');
+  await api.presentation();
   assert.equal(api.progress().elapsed, 4);
   audio.paused = false;
   audio.currentTime = 9;
   assert.equal(api.debug().play_id, 2);
+  await api.presentation();
   assert.equal(api.progress().elapsed, 0);
   assert.equal(api.snapshot().song_history[0].song.title, 'Track 1');
 
