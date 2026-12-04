@@ -288,7 +288,7 @@ def compose_config(domain, net, caddy_image="caddy:2", existing_proxy=False):
             "logging": {"driver": "json-file", "options": {"max-size": "5m", "max-file": "3"}}}
     def service(name, **values):
         return {**base, "networks": {"radio": {"ipv4_address": str(net.network_address + name)}}, **values}
-    image = "vachacast:0.5.1"
+    image = "vachacast:0.6.0"
     engine = service(2, image=image, build={"context": ".", "dockerfile": "Dockerfile.runtime"},
         mem_limit="512m", cpus=1.0, pids_limit=96,
         ports=["127.0.0.1:18880:18880"],

@@ -4,6 +4,7 @@ pub use broadcast::BroadcastState;
 mod deletion;
 mod duplicates;
 mod gallery;
+mod monitor;
 pub use air::AirSnapshot;
 mod delivery;
 mod listeners;

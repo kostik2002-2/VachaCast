@@ -19,6 +19,8 @@ def prepare(root,domain,password,network,caddy_image):
     if any(not(root/name).is_file() for name in required):
         raise ValueError("Распакуйте полный серверный архив в этот каталог")
     manifest=json.loads((root/"release.json").read_text(encoding="utf-8"))
+    if not isinstance(manifest.get("engine_version"),str) or not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)",manifest["engine_version"]):
+        raise ValueError("Некорректная версия в серверном архиве")
     if hashlib.sha256((root/"artifacts/vachacast-engine").read_bytes()).hexdigest()!=manifest["engine_sha256"]:
         raise ValueError("Не совпала контрольная сумма движка")
     if any((root/name).exists() or (root/name).is_symlink()
@@ -27,7 +29,7 @@ def prepare(root,domain,password,network,caddy_image):
     # Validate and collect all input before the first filesystem mutation.
     config=agent.compose_config(domain,network,caddy_image or "caddy:2")
     for name in ("engine","icecast"):
-        config["services"][name]["image"]="vachacast:0.5.1"
+        config["services"][name]["image"]="vachacast:"+manifest["engine_version"]
     config["name"]="vachacast"
     secret=secrets.token_hex(32)
     def write(name,text,mode=0o600):

@@ -88,6 +88,17 @@ impl Statistics {
             .retain(|_, (last, _)| at - *last < ACTIVE_SECONDS);
         Ok(())
     }
+    pub fn active(&self, at: f64) -> serde_json::Value {
+        let seen = self.seen.lock().unwrap();
+        let current = seen
+            .entries
+            .values()
+            .filter(|(last, _)| at - *last < ACTIVE_SECONDS)
+            .count();
+        serde_json::json!({"current":current,"total_all_transports":current,
+            "measurement":"active_audio_clients","active_window_seconds":ACTIVE_SECONDS,
+            "capacity_limited":seen.limited})
+    }
     pub fn report(&self, db: &Db, at: f64) -> Result<serde_json::Value> {
         self.flush(db, at)?;
         let mut value = db.listener_totals(at)?;
@@ -226,6 +237,9 @@ mod tests {
         stats.touch(id, at);
         stats.touch(id, at + 1.);
         assert_eq!(stats.report(&db, at + 2.).unwrap()["today"], 1);
+        assert_eq!(stats.active(at + 2.)["total_all_transports"], 1);
+        assert_eq!(stats.active(at + 2.)["measurement"], "active_audio_clients");
+        assert_eq!(stats.active(at + 92.)["current"], 0);
         assert_eq!(stats.report(&db, at + 92.).unwrap()["current"], 0);
         stats.touch(id, at + 93.);
         assert_eq!(stats.report(&db, at + 94.).unwrap()["today"], 1);

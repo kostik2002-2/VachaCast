@@ -6,7 +6,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--binary",type=Path,required=True)
     p.add_argument("--licenses",type=Path,required=True)
-    p.add_argument("--output",type=Path,default=ROOT/"artifacts/VachaCast-0.5.1-linux-x86_64.tar.gz")
+    p.add_argument("--output",type=Path,default=ROOT/"artifacts/VachaCast-0.6.0-linux-x86_64.tar.gz")
     args=p.parse_args()
     data=args.binary.read_bytes()
     if data[:5]!=b"\x7fELF\x02" or data[18:20]!=b"\x3e\x00":p.error("Expected Linux x86-64 ELF")
@@ -15,9 +15,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vachacast-release-") as folder:
         out=Path(folder)
         files=["LICENSE","NOTICE","Dockerfile.runtime","docs/MANUAL-INSTALL.md",
-               "docs/NAMING.md","docs/BACKUP.md","docs/RELEASE-0.5.1.md",
+               "docs/NAMING.md","docs/BACKUP.md","docs/RELEASE-0.6.0.md",
                "installer/remote_agent.py","installer/site_support.py","installer/setup_helpers.py",
-               "tools/configure_server.py"]
+               "tools/configure_server.py","updater/agent.py","updater/install.py","updater/release-public.pem","docs/UPDATES.md"]
         for name in files:
             target=out/(Path(name).name if name.startswith("docs/") else name)
             target.parent.mkdir(parents=True,exist_ok=True)
@@ -37,7 +37,7 @@ def main():
             shutil.copy2(ROOT/"admin/vendor"/name,out/"admin/vendor"/name)
         (out/"artifacts").mkdir()
         shutil.copy2(args.binary,out/"artifacts/vachacast-engine")
-        manifest={"engine_version":"0.5.1","target":"x86_64-linux-musl",
+        manifest={"engine_version":"0.6.0","target":"x86_64-linux-musl",
                   "engine_sha256":hashlib.sha256(data).hexdigest(),"license_packages":len(inventory),
                   "files":{p.relative_to(out).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
                            for p in sorted(out.rglob("*")) if p.is_file()}}

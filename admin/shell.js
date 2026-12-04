@@ -7,7 +7,7 @@
   let identity=seed.identity;
   const loginUrl=()=>'/admin?next='+encodeURIComponent(location.pathname+location.search);
   function clearSession(){document.body.classList.add('admin-login');session=null;const actions=document.getElementById('header-session-actions');if(actions)actions.hidden=true;}
-  function setSession(value){document.body.classList.remove('admin-login');session=value;const actions=document.getElementById('header-session-actions');if(actions)actions.hidden=false;}
+  function setSession(value){document.body.classList.remove('admin-login');session=value;const actions=document.getElementById('header-session-actions');if(actions)actions.hidden=false;document.dispatchEvent(new Event('vachacast-session'));}
   function getSession(revalidate=false){
     if(!revalidate && session!==undefined)return session?Promise.resolve(session):Promise.reject(new Error('Войдите в админку'));
     if(pending)return pending;

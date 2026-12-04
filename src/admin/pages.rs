@@ -13,10 +13,12 @@ pub(super) fn asset_version() -> &'static str {
             include_bytes!("../../admin/air.css").as_slice(),
             include_bytes!("../../admin/air.js").as_slice(),
             include_bytes!("../../admin/air-player.js").as_slice(),
+            include_bytes!("../../admin/air-timeline.js").as_slice(),
             include_bytes!("../../admin/vendor/hls-1.6.19.min.js").as_slice(),
             include_bytes!("../../admin/editor.js").as_slice(),
             include_bytes!("../../admin/settings.js").as_slice(),
             include_bytes!("../../admin/shell.js").as_slice(),
+            include_bytes!("../../admin/updates.js").as_slice(),
             include_bytes!("../../admin/broadcast.js").as_slice(),
             include_bytes!("../../admin/vendor/bootstrap-5.3.8.min.css").as_slice(),
             include_bytes!("../../admin/brand/vachacast-logo.png").as_slice(),
@@ -65,6 +67,10 @@ pub(super) fn render(app: &App, headers: &HeaderMap, path: &str, template: &str)
         );
     }
     // Base64 keeps station text out of HTML syntax and contains no executable code.
+    let template = template.replace(
+        "</body>",
+        "<script src=\"/admin/assets/updates.js\" defer></script></body>",
+    );
     let encoded = base64::engine::general_purpose::STANDARD.encode(bootstrap.to_string());
     let mut html = template.replace(
         "</head>",
@@ -77,10 +83,12 @@ pub(super) fn render(app: &App, headers: &HeaderMap, path: &str, template: &str)
         "air.css",
         "air.js",
         "air-player.js",
+        "air-timeline.js",
         "hls.js",
         "editor.js",
         "settings.js",
         "shell.js",
+        "updates.js",
         "broadcast.js",
         "vachacast-logo.png",
         "vachacast-icon.png",

@@ -13,7 +13,7 @@ Optional authenticated administration and upload routes are documented in
 | `/api/history` | `{schema_version:1, items:[Play, …]}`, newest first, at most 10 |
 | `/api/upcoming` | `{schema_version:1, items:[PlannedPlay, …]}`, earliest first, at most 10 |
 | `/future.json` | Array of the same PlannedPlay objects, compatibility alias |
-| `/api/listeners` | Icecast connection measurement and explicit unknown HLS/total fields |
+| `/api/listeners` | Recent active MP3 + HLS audio clients (90-second window) |
 | `/api/status` | `{schema_version:1, is_online, stream, error}` |
 | `/healthz` | HTTP 200 when source sends frames and HLS has a recent segment; otherwise 503 |
 | `/listen/vachacast/radio.mp3` | Streaming HTTP MP3 proxy to this installation's Icecast |
@@ -58,16 +58,21 @@ future times can then change. They are forecasts, not prepublished future audio.
 An initially offline forecast anchors to response time and must not be treated
 as a scheduled, committed broadcast.
 
-At the prototype stage all tracks are music; jingles are not implemented. Arrays
+Public music galleries should exclude jingles; the owner monitor includes them. Arrays
 may have fewer than 10 entries during warm-up or with an empty library. The
 approved site's current five-card gallery deduplicates song IDs and shows two
 on either side; API capacity for 10+1+10 does not imply a 21-card interface.
 
-`listeners.current` is a recent Icecast connection count (poll interval 5 s),
-or null if unavailable. `measurement` is `icecast_connections`.
-`hls_connections` and `total_all_transports` are null until HLS session tracking
-is implemented. They are not zero and are not unique people. Validation probes
-also count as connections while connected.
+Since 0.6.0, `listeners.current` and `total_all_transports` are the same estimate
+of active MP3 + HLS clients: salted IP/user-agent identities with successful audio
+delivery in the last `active_window_seconds` (90 seconds). `measurement` is
+`active_audio_clients`; `capacity_limited` reports saturation of the bounded
+10,000-identity map. The response has no per-transport subtotal. Closing a player
+can take up to 90 seconds to disappear. Clients behind the same NAT with the
+same user agent can merge; buffered offline listening is not observable. These
+are not unique people or guaranteed audible sessions. Audio probes can count;
+owner-monitor requests are excluded. The prior `icecast_connections` measurement
+represented different semantics and must not be interpreted as the new total.
 
 The HLS test mode carries song metadata in ID3 PRIV events using sample-based
 offsets. The test client selects the track and elapsed time from the media clock,
@@ -81,7 +86,16 @@ buffer policy is not controlled or guaranteed by this API.
 is disabled. `/admin/air` and `/admin/air/` serve the login/monitor page.
 The navbar links the media library, track editor and broadcast monitor.
 
-Response: `{server_time,is_online,current,history,upcoming}`. History contains
+Use `GET /admin/api/air?mode=mp3` or `?mode=hls` for the local monitor selection.
+HLS without active playback selects the published audio edge minus the configured
+600-second delay; when the delayed window is incomplete, `monitor.ready` is false.
+The MSE player supplies its ID3 `play_id` and `elapsed` to follow heard audio.
+The optional pair must be positive ID and finite elapsed in 0..86400 seconds.
+`monitor` exposes mode, ready, audio_position and clock_advancing. Polling and
+returning to the tab update metadata even without Play. Native HLS uses the
+server preview when audio cues are unavailable.
+
+Response: `{server_time,is_online,current,history,upcoming,monitor}`. History contains
 at most ten actual ended plays, newest first, including interval and scheduled
 insertions. The currently playing entry is separate. Upcoming contains at most
 ten combined planned entries in playback order, including additional playlists.

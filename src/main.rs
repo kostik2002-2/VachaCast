@@ -5,6 +5,7 @@ mod delivery;
 mod hls;
 mod import;
 mod mixed;
+mod monitor;
 mod mp3;
 mod playback;
 mod site;
@@ -300,7 +301,7 @@ fn snapshot(app: &App) -> Result<Value> {
         .unwrap_or(at);
     let upcoming:Vec<_>=queue.iter().filter_map(|(seq,id)|tracks.iter().find(|t|&t.id==id).map(|t|{let entry=json!({"id":seq,"song":song(t),"played_at":predicted,"duration":t.duration,"playlist":"Music","estimated":true});predicted+=t.duration;entry})).take(10).collect();
     Ok(
-        json!({"schema_version":1,"station":{"name":identity.name,"description":identity.description,"timezone":"Europe/Moscow"},"server_time":at,"is_online":online,"broadcast":broadcast,"now_playing":current,"playing_next":upcoming.first(),"song_history":past,"upcoming":upcoming,"listeners":{"current":live.connections,"measurement":"icecast_connections","hls_connections":null,"total_all_transports":null},"stream":{"mp3":"/listen/vachacast/radio.mp3","hls":"/hls/live.m3u8","mode":if live.rendered {"pcm_crossfade_mp3"}else{"mp3_frame_copy"},"transition_seconds":live.active_transition,"transition_requested":app.db.transition_settings()?.seconds,"hls_window_seconds":app.config.hls_segments as f64*230.*1152./44100.,"hls_fresh":at-live.last_segment<15.},"error":live.error}),
+        json!({"schema_version":1,"station":{"name":identity.name,"description":identity.description,"timezone":"Europe/Moscow"},"server_time":at,"is_online":online,"broadcast":broadcast,"now_playing":current,"playing_next":upcoming.first(),"song_history":past,"upcoming":upcoming,"listeners":app.statistics.active(at),"stream":{"mp3":"/listen/vachacast/radio.mp3","hls":"/hls/live.m3u8","mode":if live.rendered {"pcm_crossfade_mp3"}else{"mp3_frame_copy"},"transition_seconds":live.active_transition,"transition_requested":app.db.transition_settings()?.seconds,"hls_window_seconds":app.config.hls_segments as f64*230.*1152./44100.,"hls_fresh":at-live.last_segment<15.},"error":live.error}),
     )
 }
 fn api_json(result: Result<Value>) -> Response {
@@ -329,7 +330,7 @@ async fn future(State(app): State<App>) -> Response {
     api_json(snapshot(&app).map(|v| v["upcoming"].clone()))
 }
 async fn listeners(State(app): State<App>) -> Response {
-    api_json(snapshot(&app).map(|v| v["listeners"].clone()))
+    Json(app.statistics.active(now())).into_response()
 }
 async fn status(State(app): State<App>) -> Response {
     api_json(snapshot(&app).map(|v|json!({"schema_version":1,"is_online":v["is_online"],"broadcast":v["broadcast"],"stream":v["stream"],"error":v["error"]})))
@@ -339,7 +340,7 @@ async fn health(State(app): State<App>) -> Response {
     let live = app.live.read().unwrap();
     let ok = broadcast.paused
         || (live.online && now() - live.last_frame < 3. && now() - live.last_segment < 15.);
-    (if ok{StatusCode::OK}else{StatusCode::SERVICE_UNAVAILABLE},Json(json!({"healthy":ok,"paused":broadcast.paused,"source_connected":live.online,"last_frame":live.last_frame,"last_segment":live.last_segment}))).into_response()
+    (if ok{StatusCode::OK}else{StatusCode::SERVICE_UNAVAILABLE},Json(json!({"version":env!("CARGO_PKG_VERSION"),"healthy":ok,"paused":broadcast.paused,"source_connected":live.online,"last_frame":live.last_frame,"last_segment":live.last_segment}))).into_response()
 }
 async fn stream(State(app): State<App>) -> Response {
     match app

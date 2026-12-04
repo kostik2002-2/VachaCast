@@ -42,7 +42,7 @@
   function tick() {
     if (!snapshot?.current) return;
     const current = snapshot.current, at = snapshot.server_time + (performance.now() - receivedAt) / 1000;
-    const delta = snapshot.broadcast?.paused ? 0 : (performance.now() - receivedAt) / 1000;
+    const delta = snapshot.monitor?.clock_advancing===false ? 0 : (performance.now() - receivedAt) / 1000;
     const full = Math.max(0.01, current.track.duration);
     const elapsed = Math.min(full, Math.max(0, (snapshot.current_elapsed ?? snapshot.server_time - current.started_at) + delta));
     $('air-progress').max = full; $('air-progress').value = elapsed;
@@ -56,12 +56,12 @@
     else if (state && !state.paused && resumeAudio) { resumeAudio = false; audio.play().catch(() => {}); }
   }
   function render(data) {
-    if (data.broadcast?.paused && snapshot?.broadcast?.paused && data.current?.play_id === snapshot.current?.play_id) {
+    if (data.monitor?.mode==='mp3' && data.broadcast?.paused && snapshot?.broadcast?.paused && data.current?.play_id === snapshot.current?.play_id) {
       data.current_elapsed = snapshot.current_elapsed; data.current_remaining = snapshot.current_remaining;
     }
     snapshot = data; receivedAt = performance.now();
     window.VachaCastBroadcast.render(data.broadcast, data.is_online); syncAudio(data.broadcast);
-    $('air-delivery-note').textContent=data.delivery?.mode==='hls'?'В списках — время серверного эфира. Плеер сайта настроен на HLS с задержкой 10 минут.':'В списках — время серверного эфира. Плеер сайта использует прямой MP3.';
+    $('air-delivery-note').textContent=data.monitor?.mode==='hls'?(data.monitor.ready?'HLS: карточка и списки синхронизированы с задержанным потоком.':'HLS накапливает запас. Данные появятся, когда поток будет готов.'):'MP3: карточка и списки показывают прямой эфир.';
     const current = data.current;
     $('air-current-title').textContent = current ? current.track.title : 'Сейчас ничего не играет';
     $('air-current-artist').textContent = current?.track.artist || '';
@@ -80,7 +80,14 @@
     if (!authenticated) return;
     clearTimeout(timer); pending?.abort(); const controller = new AbortController(); pending = controller; const cycle = ++sequence;
     const timeout = setTimeout(() => controller.abort(), 8000);
-    try { const data = await request('/admin/api/air',{signal:controller.signal}); if (cycle !== sequence) return; render(data); $('air-error').hidden = true; }
+    try {
+      const monitor=window.VachaCastAirMonitor,mode=monitor.mode;
+      const params=new URLSearchParams({mode}),position=monitor.position();
+      if(mode==='hls'&&position){params.set('play_id',position.play_id);params.set('elapsed',position.elapsed);}
+      const data=await request('/admin/api/air?'+params,{signal:controller.signal});
+      if(cycle!==sequence||mode!==monitor.mode)return;
+      render(data);$('air-error').hidden=true;
+    }
     catch (error) { if (cycle === sequence && authenticated) { const message = error.name === 'AbortError' ? 'Сервер не отвечает. Повторите попытку.' : error.message; $('air-error').textContent = snapshot ? message + ' Показаны последние полученные данные.' : message; $('air-error').hidden = false; } }
     finally { clearTimeout(timeout); if (cycle === sequence) { if (authenticated) timer = setTimeout(refresh, document.hidden ? 10000 : 2000); } }
   }
@@ -104,7 +111,8 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && authenticated) void refresh(); });
   window.addEventListener('pagehide', () => { authenticated = false; clearTimeout(timer); pending?.abort(); window.VachaCastAirMonitor.reset(); });
   document.addEventListener('vachacast-session-restored',event=>workspace(event.detail));
-  setInterval(tick, 250);
+  setInterval(()=>{if(!document.hidden)tick();}, 250);
+  document.addEventListener('vachacast-monitor-change',()=>{snapshot=undefined;void refresh();});
   document.addEventListener('vachacast-auth-expired', loginView);
   document.addEventListener('vachacast-broadcast-change', event => { syncAudio(event.detail); void refresh(); });
   window.VachaCastShell.getSession().then(workspace).catch(() => loginView());

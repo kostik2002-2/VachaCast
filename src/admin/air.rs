@@ -8,9 +8,32 @@ async fn page(State(app): State<App>, headers: HeaderMap, uri: Uri) -> Response 
         include_str!("../../admin/air.html"),
     )
 }
-async fn snapshot(State(app): State<App>, headers: HeaderMap) -> Response {
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MonitorQuery {
+    mode: Option<crate::db::DeliveryMode>,
+    play_id: Option<i64>,
+    elapsed: Option<f64>,
+}
+async fn snapshot(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Query(query): Query<MonitorQuery>,
+) -> Response {
     if let Some(r) = library::guard(&app, &headers, false) {
         return r;
+    }
+    if query.play_id.is_some() != query.elapsed.is_some()
+        || query.play_id.is_some_and(|id| id < 1)
+        || query
+            .elapsed
+            .is_some_and(|n| !n.is_finite() || !(0. ..=86400.).contains(&n))
+    {
+        return error(
+            StatusCode::BAD_REQUEST,
+            "monitor_query",
+            "Некорректная позиция плеера",
+        );
     }
     // Match the engine/admin membership barrier while copying a coherent snapshot.
     let _gate = app.library_gate.lock().await;
@@ -24,19 +47,40 @@ async fn snapshot(State(app): State<App>, headers: HeaderMap) -> Response {
             (total - live.pause_base).max(0.),
         )
     };
-    let result: Result<crate::db::AirSnapshot> =
-        app.db.air_snapshot_offset(at, online, current, delta);
+    let mut cue = None;
+    let mut selected_mode = crate::db::DeliveryMode::Mp3;
+    let result: Result<crate::db::AirSnapshot> = (|| {
+        let data = app.db.air_snapshot_offset(at, online, current, delta)?;
+        selected_mode = query.mode.unwrap_or(data.delivery.mode);
+        if selected_mode == crate::db::DeliveryMode::Hls {
+            cue = match (query.play_id, query.elapsed) {
+                (Some(id), Some(elapsed)) => Some((id, elapsed)),
+                _ => crate::monitor::preview(&app.config.root.join("hls"), 600.)?,
+            };
+            app.db.monitor_view(data, cue)
+        } else {
+            Ok(data)
+        }
+    })();
     match result {
         Ok(data) => {
-            let elapsed = data
-                .current
-                .as_ref()
-                .map(|c| (at - c.started_at - delta).clamp(0., c.track.duration));
-            let remaining = data
-                .current
-                .as_ref()
-                .map(|c| (c.expected_end.unwrap_or(at) - at).max(0.));
+            let elapsed = data.current.as_ref().map(|c| {
+                cue.map(|(_, elapsed)| elapsed)
+                    .unwrap_or(at - c.started_at - delta)
+                    .clamp(0., c.track.duration)
+            });
+            let remaining = data.current.as_ref().map(|c| {
+                if cue.is_some() {
+                    (c.track.duration - elapsed.unwrap_or(0.)).max(0.)
+                } else {
+                    (c.expected_end.unwrap_or(at) - at).max(0.)
+                }
+            });
             let mut value = serde_json::to_value(data).expect("Air snapshot serializes");
+            value["monitor"] = json!({"mode":selected_mode,
+                "ready":selected_mode==crate::db::DeliveryMode::Mp3 || cue.is_some(),
+                "audio_position":query.play_id.is_some(),
+                "clock_advancing":!broadcast.paused || query.play_id.is_some()});
             value["broadcast"] = json!(broadcast);
             value["current_elapsed"] = json!(elapsed);
             value["current_remaining"] = json!(remaining);

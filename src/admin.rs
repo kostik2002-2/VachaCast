@@ -7,6 +7,7 @@ mod pages;
 mod password;
 mod playlists;
 mod settings;
+mod updates;
 use crate::{App, db::Track, import};
 use anyhow::{Result, ensure};
 use axum::{
@@ -245,6 +246,10 @@ async fn asset(
             "text/javascript; charset=utf-8",
             include_bytes!("../admin/air.js"),
         ),
+        "air-timeline.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("../admin/air-timeline.js"),
+        ),
         "air-player.js" => (
             "text/javascript; charset=utf-8",
             include_bytes!("../admin/air-player.js"),
@@ -268,6 +273,10 @@ async fn asset(
         "settings.js" => (
             "text/javascript; charset=utf-8",
             include_bytes!("../admin/settings.js"),
+        ),
+        "updates.js" => (
+            "text/javascript; charset=utf-8",
+            include_bytes!("../admin/updates.js"),
         ),
         "shell.js" => (
             "text/javascript; charset=utf-8",
@@ -671,6 +680,7 @@ pub fn routes() -> Router<App> {
         .merge(broadcast::routes())
         .merge(playlists::routes())
         .merge(settings::routes())
+        .merge(updates::routes())
         .route("/admin", get(page))
         .route("/admin/", get(page))
         .route("/admin/assets/{name}", get(asset))

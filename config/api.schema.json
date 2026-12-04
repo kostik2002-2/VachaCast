@@ -150,19 +150,26 @@
           "minimum": 0
         },
         "measurement": {
-          "const": "icecast_connections"
+          "enum": ["icecast_connections", "active_audio_clients"]
         },
         "hls_connections": {
           "type": "null"
         },
         "total_all_transports": {
-          "type": "null"
+          "type": ["integer", "null"],
+          "minimum": 0
+        },
+        "active_window_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "capacity_limited": {
+          "type": "boolean"
         }
       },
       "required": [
         "current",
         "measurement",
-        "hls_connections",
         "total_all_transports"
       ]
     },

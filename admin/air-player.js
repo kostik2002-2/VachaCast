@@ -3,13 +3,14 @@
 (() => {
   const audio=document.getElementById('air-player'),toggle=document.getElementById('air-monitor-hls'),note=document.getElementById('air-monitor-note'),bar=document.getElementById('air-player-bar');
   const storageKey='vachacast-air-monitor-mode';
+  const timeline=window.VachaCastAirTimeline.create();
   let mode='mp3',enabled=false,hls=null,cycle=0,timer=0,request=null,native=false,aligned=false,resume=false,resetting=false;
   try{if(localStorage.getItem(storageKey)==='hls')mode='hls';}catch{}
   function message(text){note.textContent=text;}
   function expired(){window.dispatchEvent(new Event('vachacast-auth-expired'));}
   function teardown(){
     cycle++;clearTimeout(timer);request?.abort();request=null;
-    hls?.destroy();hls=null;native=false;aligned=false;resume=false;
+    hls?.destroy();hls=null;timeline.reset();native=false;aligned=false;resume=false;
     resetting=true;audio.pause();audio.removeAttribute('src');audio.load();resetting=false;
   }
   async function play(){
@@ -36,9 +37,10 @@
         message('HLS подготавливается: осталось около '+minutes+' мин. Переключатель действует только на этот плеер.');
         timer=setTimeout(()=>void prepareHls(epoch),3000);return;
       }
-      message('HLS · задержка 10 минут. Карточка и списки показывают серверный эфир.');
+      message('HLS · карточка и списки учитывают задержку 10 минут и позицию воспроизведения.');
       if(window.Hls?.isSupported()){
         hls=new Hls({enableWorker:false,liveSyncDuration:600,liveMaxLatencyDuration:Infinity,maxLiveSyncPlaybackRate:1,maxBufferLength:30,maxMaxBufferLength:60,maxBufferSize:4*1024*1024,backBufferLength:15});
+        hls.on(Hls.Events.FRAG_LOADED,(_event,data)=>{if(epoch===cycle)timeline.ingest(data.frag,data.payload);});
         hls.on(Hls.Events.ERROR,(_event,data)=>{
           if(epoch!==cycle)return;
           if(data.response?.code===401||data.networkDetails?.status===401){expired();return;}
@@ -59,6 +61,7 @@
   }
   function setMode(value,keepPlaying=false){
     teardown();mode=value;resume=keepPlaying;reflect();
+    document.dispatchEvent(new Event('vachacast-monitor-change'));
     try{localStorage.setItem(storageKey,mode);}catch{}
     if(!enabled)return;
     if(mode==='mp3'){
@@ -88,6 +91,7 @@
     init(){if(enabled)return;enabled=true;setMode(mode);},
     reset(){enabled=false;teardown();},
     get mode(){return mode;},
+    position(){return timeline.position(audio,hls);},
     get hls(){return hls;}
   };
   reflect();

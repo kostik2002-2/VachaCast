@@ -13,7 +13,7 @@ class ServerConfigTests(unittest.TestCase):
         (root/"starter-site/index.html").write_text("<!doctype html><title>Test</title>")
         (root/"licenses").mkdir()
         (root/"licenses/inventory.json").write_text("[]")
-        (root/"release.json").write_text(json.dumps({"engine_sha256":hashlib.sha256(data).hexdigest()}))
+        (root/"release.json").write_text(json.dumps({"engine_version":"0.6.0","engine_sha256":hashlib.sha256(data).hexdigest()}))
     def test_new_config_has_closed_files_and_correct_audio_policy(self):
         with tempfile.TemporaryDirectory() as folder,mock.patch.object(configure.os,"chown",create=True):
             root=Path(folder);self.payload(root)
