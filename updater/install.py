@@ -29,7 +29,7 @@ def install(root,key,current,project,api,enable=False):
  if enable:
   unit="vachacast-update-"+project
   service=Path("/etc/systemd/system")/(unit+".service");timer=service.with_suffix(".timer")
-  service.write_text("[Unit]\nDescription=VachaCast signed engine updater\nAfter=docker.service network-online.target\n[Service]\nType=oneshot\nUser=root\nUMask=0077\nExecStart=/usr/bin/python3 "+str(private/"agent.py")+" --root "+str(root)+"\nTimeoutStartSec=600\nNoNewPrivileges=true\nPrivateTmp=true\nProtectSystem=strict\nProtectHome=true\nReadWritePaths="+str(root)+"\n")
+  service.write_text("[Unit]\nDescription=VachaCast signed engine updater\nAfter=docker.service network-online.target\n[Service]\nType=oneshot\nUser=root\nUMask=0077\nEnvironment=DOCKER_CONFIG="+str(private/"docker")+"\nExecStart=/usr/bin/python3 "+str(private/"agent.py")+" --root "+str(root)+"\nTimeoutStartSec=600\nNoNewPrivileges=true\nPrivateTmp=true\nProtectSystem=strict\nProtectHome=true\nReadWritePaths="+str(root)+"\n")
   timer.write_text("[Unit]\nDescription=Poll the VachaCast update bridge\n[Timer]\nOnBootSec=20s\nOnUnitInactiveSec=5s\nAccuracySec=1s\n[Install]\nWantedBy=timers.target\n")
   run(["systemctl","daemon-reload"]);run(["systemctl","enable","--now",unit+".timer"])
  return {"installed":True,"timer_enabled":enable,"engine_restarted":False}

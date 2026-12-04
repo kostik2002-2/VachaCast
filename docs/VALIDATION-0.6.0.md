@@ -23,6 +23,9 @@ Passed checks:
   MP3 and HLS lists/current metadata without Play, delayed preview progression,
   active MSE ID3 audio position, visibility return, update-request button and
   1440/390/320-pixel layouts without overflow or JavaScript errors.
+- Signed engine installation under the generated systemd restrictions, including
+  Docker image build. Docker client state uses a writable installation-local
+  directory while the service keeps ProtectHome and ProtectSystem enabled.
 - Public HTTP listener integration: manifest requests excluded, HLS audio
   counted, MP3/HLS with the same identity deduplicated, a second identity counted.
 
