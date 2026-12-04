@@ -23,6 +23,45 @@ The engine stays unprivileged and receives no Docker socket. A root host worker
 reads a bounded request file; it accepts only a check or an explicitly selected
 newer version. It cannot accept custom download URLs or shell commands.
 
+## First upgrade from 0.5.1
+
+This procedure is for the standard root-owned installation at `/opt/vachacast`,
+project `vachacast`, loopback API port 18880, with no updater installed yet.
+Keep an independent backup as described in BACKUP.md. Use the actual installed
+old version in `--current-version`; do not mark an old engine as 0.6.0.
+
+Run in a root shell. The subshell stops on an error, and the download directory
+must be new. Check the release/public key through a trusted channel before running
+downloaded code. No music or site directory is extracted over the installation.
+
+```sh
+(
+set -eu
+test ! -e /opt/vachacast/updater
+mkdir /root/vachacast-update-0.6.0
+cd /root/vachacast-update-0.6.0
+base=https://github.com/kostik2002-2/VachaCast/releases/download/v0.6.0
+curl -fLO "$base/VachaCast-0.6.0-linux-x86_64.tar.gz"
+curl -fLO "$base/VachaCast-update.json"
+curl -fLO "$base/VachaCast-update.json.sig"
+curl -fLO "$base/VachaCast-0.6.0-linux-x86_64.engine"
+curl -fLO "$base/SHA256SUMS.txt"
+sha256sum --check --ignore-missing SHA256SUMS.txt
+tar -xzf VachaCast-0.6.0-linux-x86_64.tar.gz --no-same-owner updater/agent.py updater/install.py updater/release-public.pem
+python3 updater/install.py --root /opt/vachacast --public-key /root/vachacast-update-0.6.0/updater/release-public.pem --current-version 0.5.1 --project vachacast
+python3 /opt/vachacast/updater/agent.py --root /opt/vachacast --install-staged /root/vachacast-update-0.6.0
+python3 -c 'import json,urllib.request; s=json.load(urllib.request.urlopen("http://127.0.0.1:18880/healthz",timeout=10)); assert s["healthy"] and s["version"]=="0.6.0", "Upgrade not verified"; print("0.6.0 verified")'
+python3 updater/install.py --root /opt/vachacast --public-key /root/vachacast-update-0.6.0/updater/release-public.pem --current-version 0.6.0 --project vachacast --enable-timer
+)
+```
+
+OpenSSL with Ed25519, Python 3, Docker Compose and systemd must already be
+available. If the updater directory exists, stop and inspect its version,
+configuration and pending transaction rather than overwriting it. Check real
+playback afterwards; HLS needs to rebuild its delay. The staged command's exit
+code alone is not proof of success: the explicit health/version assertion above
+must pass before enabling the timer.
+
 ## Installation and recovery
 
 The worker verifies the fixed release assets, signature, binary hash, size and
