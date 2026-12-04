@@ -15,7 +15,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vachacast-release-") as folder:
         out=Path(folder)
         files=["LICENSE","NOTICE","Dockerfile.runtime","docs/MANUAL-INSTALL.md",
-               "docs/NAMING.md","docs/BACKUP.md","docs/RELEASE-0.6.0.md",
+               "docs/NAMING.md","docs/BACKUP.md","docs/RELEASE-0.6.0.md","docs/VALIDATION-0.6.0.md",
                "installer/remote_agent.py","installer/site_support.py","installer/setup_helpers.py",
                "tools/configure_server.py","updater/agent.py","updater/install.py","updater/release-public.pem","docs/UPDATES.md"]
         for name in files:

@@ -328,7 +328,7 @@ class Wizard:
     def __init__(self, root):
         self.root = root
         self.style = branding.apply(root)
-        root.title("VachaCast 0.4.2 — расширенная установка")
+        root.title("VachaCast 0.4.3 — расширенная установка")
         root.geometry(str(min(960, root.winfo_screenwidth()-80)) + "x" + str(min(850, root.winfo_screenheight()-100)) + "+40+30")
         root.minsize(730, 610)
         self.events = queue.Queue()
@@ -790,7 +790,7 @@ def configure_dpi():
 def main():
     configure_dpi()
     if "--version" in sys.argv:
-        print("VachaCast Setup 0.4.2")
+        print("VachaCast Setup 0.4.3")
         return
     root = tk.Tk()
     if "--advanced" in sys.argv:

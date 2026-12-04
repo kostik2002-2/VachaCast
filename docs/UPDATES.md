@@ -8,7 +8,8 @@ confirmation. Checks do not install updates automatically.
 ## One-time host setup
 
 Existing installations require an operator to install the 0.6.0 engine and host
-helper once. The Windows first-install wizard does not upgrade existing stations.
+helper once. Windows wizard 0.4.3 enables the helper for new installations;
+it does not upgrade existing stations.
 Copy the release's `updater/` directory into the installation, verify the release
 and public key through a trusted channel, then run as root (adjust paths/project/port):
 

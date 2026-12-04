@@ -28,7 +28,7 @@ ss -lntp
 
 ```sh
 apt-get update
-apt-get install -y ca-certificates curl gnupg python3
+apt-get install -y ca-certificates curl gnupg python3 openssl
 install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 chmod a+r /etc/apt/keyrings/docker.asc
@@ -59,8 +59,8 @@ docker compose version
 ```sh
 mkdir /root/vachacast-download
 cd /root/vachacast-download
-curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.5.1/VachaCast-0.5.1-linux-x86_64.tar.gz
-curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.5.1/SHA256SUMS.txt
+curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.6.0/VachaCast-0.6.0-linux-x86_64.tar.gz
+curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.6.0/SHA256SUMS.txt
 sha256sum --check --ignore-missing SHA256SUMS.txt
 ```
 
@@ -68,7 +68,7 @@ sha256sum --check --ignore-missing SHA256SUMS.txt
 
 ```sh
 mkdir /opt/vachacast
-tar -xzf VachaCast-0.5.1-linux-x86_64.tar.gz --no-same-owner -C /opt/vachacast
+tar -xzf VachaCast-0.6.0-linux-x86_64.tar.gz --no-same-owner -C /opt/vachacast
 cd /opt/vachacast
 ```
 
@@ -110,7 +110,16 @@ docker compose -p vachacast -f compose.json logs --tail=80 https
 
 В пустой медиатеке `is_online: false` — ожидаемое состояние. Для пустой установки проверяйте `/api/status`, а не требуйте готового звука от `/healthz`.
 
-## 6. Сделайте начальную копию БД
+## 6. Подключите обновления и сделайте начальную копию БД
+
+После запуска подключите проверку подписанных обновлений:
+
+```sh
+python3 updater/install.py --root /opt/vachacast --public-key /opt/vachacast/updater/release-public.pem --current-version 0.6.0 --project vachacast --enable-timer
+```
+
+Команда не перезапускает эфир. Новые версии устанавливаются только по кнопке
+в админке; см. [UPDATES.md](UPDATES.md). Для работы нужен OpenSSL с Ed25519.
 
 ```sh
 docker compose -p vachacast -f compose.json exec -T engine vachacast-engine backup /data/install-baseline.sqlite3
@@ -140,4 +149,4 @@ docker compose -p vachacast -f compose.json stop
 
 В архиве нет музыки, базы, паролей или Docker-образов. В него входят движок, Dockerfile, конфигурационные модули, готовый сайт и лицензии Rust-зависимостей. Версии Debian-пакетов определяются при сборке образа на вашем VPS.
 
-Проверка ручной конфигурации и изолированного запуска описана в [RELEASE-0.5.1.md](RELEASE-0.5.1.md). Публичный ACME, конкретный firewall провайдера и все устройства пользователя этим локальным тестом не воспроизводятся.
+Проверка ручной конфигурации и изолированного запуска описана в [RELEASE-0.6.0.md](RELEASE-0.6.0.md). Публичный ACME, конкретный firewall провайдера и все устройства пользователя этим локальным тестом не воспроизводятся.

@@ -1,5 +1,9 @@
 # VachaCast 0.6.0
 
+Windows installer 0.4.3 contains this engine and enables the signed-update host
+bridge for new stations. Existing 0.5.x installations need the one-time bootstrap
+in UPDATES.md; the Windows wizard still refuses to overwrite an existing station.
+
 - Public listener count now includes recent MP3 and HLS audio clients.
 - The owner broadcast monitor follows its local MP3/HLS selection for current,
   history and upcoming entries, including when playback has not started.

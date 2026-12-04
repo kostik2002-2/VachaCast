@@ -208,7 +208,7 @@ def install_docker(system):
     emit("stage", message="Установка Docker из официального репозитория")
     env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
     run(["apt-get", "update"], env=env)
-    run(["apt-get", "install", "-y", "--no-install-recommends", "ca-certificates", "curl", "gnupg"], env=env)
+    run(["apt-get", "install", "-y", "--no-install-recommends", "ca-certificates", "curl", "gnupg", "openssl"], env=env)
     keydir = Path("/etc/apt/keyrings")
     keydir.mkdir(mode=0o755, exist_ok=True)
     key = keydir / "vachacast-docker.asc"
@@ -247,7 +247,7 @@ def extract_runtime(archive, dest, expected):
             p = PurePosixPath(m.name)
             if not m.isfile() or p.is_absolute() or ".." in p.parts or "\\" in m.name:
                 raise InstallError("Небезопасный путь или ссылка в архиве")
-            if p.parts[0] not in {"artifacts", "admin", "licenses", "starter-site"} and m.name not in {"Dockerfile.runtime", "LICENSE", "NOTICE"}:
+            if p.parts[0] not in {"artifacts", "admin", "licenses", "starter-site"} and m.name not in {"Dockerfile.runtime", "LICENSE", "NOTICE", "updater/agent.py", "updater/install.py", "updater/release-public.pem"}:
                 raise InstallError("Пакет содержит посторонние файлы")
         for m in members:
             target = dest.joinpath(*PurePosixPath(m.name).parts)
@@ -337,6 +337,13 @@ def save_result(value):
     temp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temp.chmod(0o600)
     temp.replace(p)
+
+def connect_updates():
+    """Enable compatible signed releases for this installation only."""
+    run(["openssl", "version"], timeout=10)
+    run([sys.executable, str(ROOT / "updater/install.py"), "--root", str(ROOT),
+         "--public-key", str(ROOT / "updater/release-public.pem"),
+         "--current-version", "0.6.0", "--project", PROJECT, "--enable-timer"], timeout=60)
 
 def install(config):
     password = validate_password(config.get("admin_password"))
@@ -455,7 +462,9 @@ def install(config):
                     time.sleep(2)
             else:
                 raise InstallError("Контейнеры запущены, но HTTPS не подтверждён. Проверьте DNS и внешний firewall")
-        result = {"status": "ready", "domain": domain, "directory": str(ROOT),
+        emit("stage", message="Подключение подписанных обновлений")
+        connect_updates()
+        result = {"status": "ready", "updates_enabled": True, "domain": domain, "directory": str(ROOT),
                   "admin_url": "https://" + domain + "/admin/" if domain else "http://127.0.0.1:18880/admin/",
                   "empty_library": not bool(status.get("is_online")), "public_https": bool(domain or report["site_url"]),
                   "baseline_backup_checked": True, "caddy_image": caddy_image if domain else None,

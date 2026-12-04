@@ -11,6 +11,11 @@ Passed checks:
   failure with SQLite restore, interrupted recovery, request path/symlink
   rejection, and no-published-release handling.
 - Three first-install configuration tests.
+- Installer suite: 49 cases, 47 passed and two native-Caddy cases skipped on Windows.
+- Fresh installer runtime archive in a separate loopback Docker project: owner
+  login, neutral site, coherent baseline backup, enabled update bridge/systemd
+  timer and decoded synthetic MP3. The existing runtime image was reused;
+  Docker package bootstrap and public HTTPS were not repeated.
 - Disposable Docker project with synthetic audio: old engine to signed 0.6.0;
   a correctly signed but broken candidate failed startup and restored the prior
   database/image with working MP3 audio. The live station was untouched by the lab.
