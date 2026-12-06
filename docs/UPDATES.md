@@ -62,6 +62,16 @@ playback afterwards; HLS needs to rebuild its delay. The staged command's exit
 code alone is not proof of success: the explicit health/version assertion above
 must pass before enabling the timer.
 
+## Status file permissions
+
+The host service uses `UMask=0077`. The agent explicitly sets the public
+`data/updates/status.json` mode to 0644 before publishing it, so engine UID 10001
+can read the signed-release result. Private updater state remains root-only (0600).
+Without this explicit mode, the API reports updates disabled and hides the button
+even when the host has found a newer release. A host-helper correction is separate
+from installing an engine release and does not require restarting the broadcast.
+See [notification verification](UPDATE-NOTICE-CHECK-2026-12-06.md).
+
 ## Installation and recovery
 
 The worker verifies the fixed release assets, signature, binary hash, size and

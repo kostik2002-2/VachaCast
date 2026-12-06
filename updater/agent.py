@@ -75,7 +75,10 @@ class Agent:
   name=".status-"+os.urandom(8).hex()
   fd=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o644,dir_fd=self.channel)
   try:
-   with os.fdopen(fd,"wb") as f:f.write(json.dumps(public).encode());f.flush();os.fsync(f.fileno())
+   # The systemd service uses UMask=0077; the unprivileged engine must read this status.
+   with os.fdopen(fd,"wb") as f:
+    os.fchmod(f.fileno(),0o644)
+    f.write(json.dumps(public).encode());f.flush();os.fsync(f.fileno())
    os.replace(name,"status.json",src_dir_fd=self.channel,dst_dir_fd=self.channel)
   finally:
    try:os.unlink(name,dir_fd=self.channel)

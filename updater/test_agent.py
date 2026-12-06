@@ -65,6 +65,26 @@ class Transactions(unittest.TestCase):
    with self.assertRaises(OSError):a.read_request()
    self.assertEqual(outside.read_text(),"unchanged")
   finally:os.close(a.channel)
+@unittest.skipUnless(os.name=="posix","Host updater requires Linux file permissions")
+class StatusPermissions(unittest.TestCase):
+ def test_service_umask_keeps_public_status_readable_and_private_state_protected(self):
+  with tempfile.TemporaryDirectory() as folder:
+   root=Path(folder);private=root/"updater";private.mkdir(mode=0o700)
+   channel=root/"updates";channel.mkdir(mode=0o755)
+   a=object.__new__(agent.Agent);a.private=private;a.state_path=private/"state.json"
+   a.config={"current_version":"0.6.0"};a.state={"available_version":"0.6.1"}
+   a.channel=os.open(channel,os.O_RDONLY|os.O_DIRECTORY)
+   previous=os.umask(0o077)
+   try:
+    for stage in ["checking","idle"]:
+     a.save(stage,"Signed release checked")
+     public=channel/"status.json"
+     self.assertEqual(public.stat().st_mode&0o777,0o644)
+     self.assertEqual(a.state_path.stat().st_mode&0o777,0o600)
+     self.assertEqual(json.loads(public.read_text())["available_version"],"0.6.1")
+     self.assertEqual(json.loads(public.read_text())["stage"],stage)
+    self.assertEqual(sorted(p.name for p in channel.iterdir()),["status.json"])
+   finally:os.umask(previous);a.close()
 class ReleaseChecks(unittest.TestCase):
  def test_no_published_release_clears_stale_offer_but_other_errors_propagate(self):
   with tempfile.TemporaryDirectory() as folder:
