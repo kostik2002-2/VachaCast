@@ -8,6 +8,7 @@ mod mixed;
 mod monitor;
 mod mp3;
 mod playback;
+mod radio;
 mod site;
 mod statistics;
 
@@ -661,8 +662,9 @@ async fn main() -> Result<()> {
         .route("/api/playback", get(delivery::public))
         .route("/api/playback/gallery", get(delivery::gallery))
         .route("/healthz", get(health))
-        .route("/listen/vachacast/radio.mp3", get(stream))
-        .route("/listen/pomexa/radio.mp3", get(stream))
+        .route("/listen/vachacast/radio.mp3", get(radio::public_stream))
+        .route("/listen/pomexa/radio.mp3", get(radio::public_stream))
+        .route("/radio/hls/{name}", get(radio::hls))
         .nest_service("/hls", ServeDir::new(config.root.join("hls")))
         .nest_service("/covers", ServeDir::new(config.root.join("covers")))
         .nest_service(

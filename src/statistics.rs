@@ -145,6 +145,7 @@ fn audio_request(method: &Method, path: &str) -> bool {
             || path == "/listen/pomexa/radio.mp3"
             || path
                 .strip_prefix("/hls/")
+                .or_else(|| path.strip_prefix("/radio/hls/"))
                 .is_some_and(|p| !p.contains('/') && p.ends_with(".mp3")))
 }
 pub async fn observe(State(app): State<App>, request: Request, next: Next) -> Response {

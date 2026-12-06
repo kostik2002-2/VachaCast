@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1 — 2026-12-06
+
+- Add an external-app HLS view at `/radio/hls/live.m3u8` with standard ID3 text and JPEG artwork, preserving the original site stream and audio bytes.
+- Deliver opt-in UTF-8 ICY titles on public MP3, including Cyrillic; ordinary clients keep raw audio.
+- Count the additional HLS route with the existing active-audio-client estimator.
+- Ship a signed binary patch for the 0.6.0 update button; schema 10 and runtime ABI 1 are unchanged.
+- See [release notes](docs/RELEASE-0.6.1.md) and [radio app setup](docs/RADIO-APPS.md) for limitations.
+
 ## 0.5.0 preview — 2026-11-29
 
 - First public source and Linux x86-64 server bundle, with manual Ubuntu 24.04 instructions.
