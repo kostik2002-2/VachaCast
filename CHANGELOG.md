@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.2 — prepared 2026-12-06
+
+- Move the update control beside the broadcast button using the same Bootstrap sizing.
+- Show a verified installation success dialog for three seconds; display actual HLS accumulation with a countdown.
+- Persist the installed version's first HTTP activation date across restarts and show its Moscow date/time on the air page.
+- Add an explicit update-check/install card on the settings page and external-app HLS stream links.
+- Preserve schema 10, runtime ABI 1, the host updater protocol, audio processing and site files.
+- See [release notes](docs/RELEASE-0.6.2.md).
+
 ## 0.6.1 — 2026-12-06
 
 - Add an external-app HLS view at `/radio/hls/live.m3u8` with standard ID3 text and JPEG artwork, preserving the original site stream and audio bytes.

@@ -4,6 +4,7 @@ mod db;
 mod delivery;
 mod hls;
 mod import;
+mod installation;
 mod mixed;
 mod monitor;
 mod mp3;
@@ -694,6 +695,9 @@ async fn main() -> Result<()> {
         ))
         .with_state(app.clone());
     let listener = tokio::net::TcpListener::bind(&config.bind).await?;
+    if let Err(error) = installation::record(&config.root, env!("CARGO_PKG_VERSION"), now()) {
+        tracing::warn!(event="installation_date_unavailable",%error);
+    }
     let (tx, rx) = watch::channel(false);
     let audio = tokio::spawn(engine(app.clone(), rx.clone()));
     let listener_stats = tokio::spawn(statistics::persist(app.clone(), rx.clone()));

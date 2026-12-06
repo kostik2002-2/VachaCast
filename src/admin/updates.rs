@@ -50,8 +50,18 @@ fn state(app: &App) -> Value {
             )
         })
         .unwrap_or("idle");
+    let playback = crate::delivery::snapshot(app).ok();
+    let paused = app.db.broadcast_state().map(|s| s.paused).unwrap_or(true);
+    let online = app.live.read().unwrap().online;
+    let required = crate::db::HLS_DELAY_SECONDS as f64 + 230. * 1152. / 44100.;
+    let published = playback
+        .as_ref()
+        .and_then(|v| v["published_hls_seconds"].as_f64());
     json!({"enabled":value["enabled"]==true,"current_version":current,"available_version":available,
-        "stage":stage,"last_checked":value["last_checked"].as_f64(),"message":value["message"].as_str().unwrap_or("").chars().take(500).collect::<String>()})
+        "stage":stage,"last_checked":value["last_checked"].as_f64(),"message":value["message"].as_str().unwrap_or("").chars().take(500).collect::<String>(),
+        "installed_at":crate::installation::date(&app.config.root,current),
+        "verified_version":value["current_version"].as_str().filter(|s| version(s).is_some()),
+        "hls":published.map(|seconds| json!({"ready":seconds>=required,"remaining_seconds":(required-seconds).max(0.).ceil(),"advancing":online&&!paused}))})
 }
 async fn status(State(app): State<App>, headers: HeaderMap) -> Response {
     if let Some(r) = library::guard(&app, &headers, false) {

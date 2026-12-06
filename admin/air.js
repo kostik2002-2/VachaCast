@@ -74,7 +74,6 @@
       $('air-' + section + '-count').textContent = items.length + ' / 10';
       $('air-' + section + '-empty').hidden = items.length !== 0;
     }
-    $('air-updated').textContent = 'Обновлено в ' + time.format(new Date(data.server_time * 1000));
   }
   async function refresh() {
     if (!authenticated) return;

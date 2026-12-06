@@ -145,6 +145,11 @@ html { scroll-padding-top: calc(var(--admin-header-height) + 16px); }
 .admin-header-right { min-width: 0; }
 .login-logo { display: block; width: min(100%, 280px); height: auto; margin: -.5rem auto 1rem; }
 .settings-column { display: flex; flex-direction: column; gap: 1.5rem; }
+.engine-actions { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; flex-wrap: wrap; max-width: 100%; }
+.engine-actions > .btn { flex-shrink: 0; }
+.engine-update-note { max-width: 26rem; font-variant-numeric: tabular-nums; }
+.update-success { border: 1px solid #e3e6eb; border-radius: .75rem; padding: 1.5rem 2rem; max-width: calc(100vw - 2rem); color: #20242b; box-shadow: 0 1rem 3rem #0003; }
+.update-success::backdrop { background: rgb(20 24 30 / 35%); }
 .settings-facts, .storage-facts { margin: 0 0 1rem; font-size: .9rem; }
 .settings-facts > div, .storage-facts > div { display: flex; justify-content: space-between; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid #edf0f4; }
 .settings-facts dt, .storage-facts dt { color: #68707e; font-weight: 400; }
