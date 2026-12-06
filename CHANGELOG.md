@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.2 — prepared 2026-12-06
+## 0.6.2 — 2026-12-06
 
 - Move the update control beside the broadcast button using the same Bootstrap sizing.
 - Show a verified installation success dialog for three seconds; display actual HLS accumulation with a countdown.

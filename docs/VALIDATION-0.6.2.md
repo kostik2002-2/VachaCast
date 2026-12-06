@@ -1,6 +1,6 @@
 # Validation — VachaCast 0.6.2, 2026-12-06
 
-Prepared locally; not published or installed on the working station.
+Candidate checks completed before publication. Installation on the working station remains an explicit owner action.
 
 ## Candidate
 
