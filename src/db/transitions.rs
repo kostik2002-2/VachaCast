@@ -4,6 +4,8 @@ use serde::Deserialize;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct TransitionSettings {
+    #[serde(default)]
+    pub smart: bool,
     pub seconds: u8,
     pub revision: i64,
 }
@@ -16,12 +18,12 @@ pub(super) fn migrate(c: &mut Connection) -> Result<()> {
 impl Db {
     pub fn transition_settings(&self) -> Result<TransitionSettings> {
         Ok(self.connection.lock().unwrap().query_row(
-            "SELECT transition_seconds,revision FROM audio_settings WHERE singleton=1",
+            "SELECT transition_seconds,revision,EXISTS(SELECT 1 FROM smart_transitions) FROM audio_settings WHERE singleton=1",
             [],
             |r| {
                 Ok(TransitionSettings {
                     seconds: r.get(0)?,
-                    revision: r.get(1)?,
+                    revision: r.get(1)?, smart:r.get(2)?,
                 })
             },
         )?)
@@ -34,7 +36,15 @@ impl Db {
             value.seconds <= 3 && value.revision >= 0,
             "Invalid transition"
         );
-        ensure!(self.connection.lock().unwrap().execute("UPDATE audio_settings SET transition_seconds=?1,revision=revision+1 WHERE singleton=1 AND revision=?2",params![value.seconds,value.revision])?==1,"Transition conflict");
+        let mut c = self.connection.lock().unwrap();
+        let tx = c.transaction()?;
+        ensure!(tx.execute("UPDATE audio_settings SET transition_seconds=?1,revision=revision+1 WHERE singleton=1 AND revision=?2",params![value.seconds,value.revision])?==1,"Transition conflict");
+        if value.smart {
+            tx.execute("INSERT OR IGNORE INTO smart_transitions VALUES(1)", [])?;
+        } else {
+            tx.execute("DELETE FROM smart_transitions", [])?;
+        }
+        tx.commit()?;
         value.revision += 1;
         Ok(value)
     }
@@ -54,6 +64,7 @@ mod tests {
         assert_eq!(
             db.transition_settings().unwrap(),
             TransitionSettings {
+                smart: false,
                 seconds: 0,
                 revision: 0
             }
@@ -62,12 +73,14 @@ mod tests {
             let mut s = db.transition_settings().unwrap();
             let stale = s;
             s.seconds = seconds;
+            s.smart = seconds == 0;
             let saved = db.save_transition_settings(s).unwrap();
             assert_eq!(saved.seconds, seconds);
             assert!(db.save_transition_settings(stale).is_err());
         }
         assert!(
             db.save_transition_settings(TransitionSettings {
+                smart: false,
                 seconds: 4,
                 revision: 4
             })
@@ -76,6 +89,7 @@ mod tests {
         drop(db);
         let db = Db::open(&root).unwrap();
         assert_eq!(db.transition_settings().unwrap().revision, 4);
+        assert!(db.transition_settings().unwrap().smart);
         drop(db);
         std::fs::remove_dir_all(root).unwrap();
     }

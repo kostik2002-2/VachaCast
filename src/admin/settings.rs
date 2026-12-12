@@ -59,7 +59,7 @@ async fn transitions_read(State(app): State<App>, headers: HeaderMap) -> Respons
     match app.db.transition_settings() {
         Ok(settings) => {
             let live = app.live.read().unwrap();
-            Json(json!({"settings":settings,"active_seconds":live.active_transition,"mode":if live.rendered{"pcm_crossfade_mp3"}else{"mp3_frame_copy"},"pending":settings.seconds!=live.active_transition})).into_response()
+            Json(json!({"settings":settings,"active_smart":live.active_smart,"active_seconds":live.active_transition,"mode":if live.rendered{"pcm_crossfade_mp3"}else{"mp3_frame_copy"},"pending":settings.seconds!=live.active_transition || settings.smart!=live.active_smart})).into_response()
         }
         Err(_) => error(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -83,7 +83,7 @@ async fn transitions_save(
             "Выберите 0, 1, 2 или 3 секунды",
         );
     }
-    if input.seconds > 0 && !crate::mixed::available().await {
+    if (input.smart || input.seconds > 0) && !crate::mixed::available().await {
         return error(
             StatusCode::SERVICE_UNAVAILABLE,
             "audio_unavailable",

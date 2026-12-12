@@ -30,26 +30,62 @@ pub async fn available() -> bool {
             Err(_) => false,
         }
     }
-    has(&["-filters"], "afade").await
-        && has(&["-filters"], "amix").await
+    let Ok(list) = ffmpeg().args(["-filters"]).output().await else {
+        return false;
+    };
+    let names = String::from_utf8_lossy(&list.stdout);
+    [
+        "afade",
+        "amix",
+        "atrim",
+        "adelay",
+        "apad",
+        "equalizer",
+        "acrossover",
+        "asetpts",
+        "acompressor",
+        "alimiter",
+        "aresample",
+    ]
+    .iter()
+    .all(|name| names.split_whitespace().any(|token| token == *name))
         && has(&["-encoders"], "libmp3lame").await
 }
 struct Decoder {
+    profile: Option<audio::Profile>,
+    jingle: bool,
     child: Child,
     stdout: ChildStdout,
     pending: VecDeque<u8>,
     eof: bool,
 }
 impl Decoder {
-    async fn open(app: &App, track: &Track) -> Result<Self> {
+    async fn open(app: &App, selected: &Selected) -> Result<Option<Self>> {
+        let track = &selected.track;
+        let profile = audio::profile(&app.db.connection.lock().unwrap(), &track.id)?;
+        let jingle = audio::jingle(&app.db, selected)?;
         let path = app.config.root.join(&track.path);
         ensure!(
             track.path == format!("library/{}.mp3", track.id) && !path.is_symlink(),
             "Invalid library audio path"
         );
+        if !path.is_file() {
+            if !path.try_exists()? && app.config.root.join("library").is_dir() {
+                app.db.disable(&track.id)?;
+                tracing::warn!(event="track_skipped",track_id=%track.id);
+                return Ok(None);
+            }
+            anyhow::bail!("Library audio unavailable");
+        }
         let mut child = ffmpeg()
             .args(["-protocol_whitelist", "file,pipe", "-threads", "1", "-i"])
             .arg(path)
+            .args([
+                "-filter_threads",
+                "1",
+                "-af",
+                &audio::filters(profile, jingle),
+            ])
             .args([
                 "-map", "0:a:0", "-vn", "-sn", "-dn", "-ar", "44100", "-ac", "2", "-threads", "1",
                 "-f", "f32le", "pipe:1",
@@ -58,12 +94,14 @@ impl Decoder {
             .spawn()
             .context("Cannot start audio decoder")?;
         let stdout = child.stdout.take().context("Decoder stdout missing")?;
-        Ok(Self {
+        Ok(Some(Self {
+            profile,
+            jingle,
             child,
             stdout,
             pending: VecDeque::new(),
             eof: false,
-        })
+        }))
     }
     async fn take(&mut self, n: usize) -> Result<Vec<u8>> {
         let mut data = Vec::with_capacity(n);
@@ -239,7 +277,9 @@ impl Producer {
             let mut live = self.app.live.write().unwrap();
             live.fading = fade_end;
             live.rendered = true;
-            live.active_transition = self.app.db.transition_settings()?.seconds;
+            let settings = self.app.db.transition_settings()?;
+            live.active_transition = settings.seconds;
+            live.active_smart = settings.smart;
         }
         self.cue
             .send(Cue {
@@ -257,7 +297,7 @@ impl Producer {
     }
     async fn run(mut self) -> Result<Option<String>> {
         let app = self.app.clone();
-        let selected = loop {
+        let (selected, mut decoder) = loop {
             if !self.wait_boundary().await? {
                 return Ok(self.last_artist);
             }
@@ -266,13 +306,19 @@ impl Producer {
                 drop(gate);
                 continue;
             }
-            let selected = select_next(&app, self.last_artist.as_deref(), None)?;
+            let mut selected = select_next(&app, self.last_artist.as_deref(), None)?;
+            let Some(decoder) = Decoder::open(&app, &selected).await? else {
+                continue;
+            };
+            if let Some(p) = decoder.profile {
+                selected.track.duration = p.duration;
+            }
             self.start(&selected, None)?;
             drop(gate);
-            break selected;
+            break (selected, decoder);
         };
         let mut current = selected;
-        let mut decoder = Decoder::open(&app, &current.track).await?;
+
         loop {
             let mut tail: VecDeque<u8> = VecDeque::with_capacity(TAIL + BLOCK);
             loop {
@@ -294,7 +340,8 @@ impl Producer {
                 if !self.wait_unpaused().await? {
                     return Ok(self.last_artist);
                 }
-                let desired = app.db.transition_settings()?.seconds;
+                let settings = app.db.transition_settings()?;
+                let desired = if settings.smart { 3 } else { settings.seconds };
                 let possible = (usize::from(desired) * RATE)
                     .min(tail.len() / SAMPLE)
                     .min((current.track.duration * RATE as f64 / 2.) as usize);
@@ -335,27 +382,18 @@ impl Producer {
                     possible
                 };
                 drop(gate);
-                // Zero changes leave this encoder only after the current track has finished.
-                if desired == 0 {
-                    self.write(&tail).await?;
-                    if !self.wait_boundary().await? {
-                        return Ok(self.last_artist);
-                    }
-                    let gate = app.library_gate.lock().await;
-                    if app.playback.snapshot().0.paused {
-                        drop(gate);
-                        tail.clear();
-                        continue;
-                    }
-                    app.db.end(
-                        self.state.play.swap(0, Ordering::AcqRel),
-                        "completed",
-                        now(),
-                    )?;
-                    self.input.shutdown().await?;
-                    return Ok(self.last_artist);
-                }
-                let mut incoming = Decoder::open(&app, &preview.track).await?;
+                let Some(mut incoming) = Decoder::open(&app, &preview).await? else {
+                    continue;
+                };
+                let requested = if settings.smart {
+                    let seconds = decoder
+                        .profile
+                        .zip(incoming.profile)
+                        .map_or(0., |(a, b)| a.overlap(b));
+                    requested.min((seconds * RATE as f64) as usize)
+                } else {
+                    requested
+                };
                 let probe = incoming.take((requested * 2 * SAMPLE).max(BLOCK)).await?;
                 let overlap = requested.min(probe.len() / SAMPLE / 2);
                 let prefix = tail.len() - overlap * SAMPLE;
@@ -366,7 +404,8 @@ impl Producer {
                 }
                 let gate = app.library_gate.lock().await;
                 if app.playback.snapshot().0.paused
-                    || app.db.transition_settings()?.seconds != desired
+                    || app.db.transition_settings()? != settings
+                    || audio::jingle(&app.db, &preview)? != incoming.jingle
                 {
                     drop(gate);
                     continue;
@@ -384,7 +423,10 @@ impl Producer {
                 // The outgoing tail stays protected until the sink has sent that overlap.
                 let old = self.state.play.load(Ordering::Acquire);
                 app.db.end(old, "completed", now())?;
-                let selected = select_next(&app, self.last_artist.as_deref(), None)?;
+                let mut selected = select_next(&app, self.last_artist.as_deref(), None)?;
+                if let Some(p) = incoming.profile {
+                    selected.track.duration = p.duration;
+                }
                 ensure!(preview.same(&selected), "Prepared transition changed");
                 let fading = (!tail.is_empty()).then(|| {
                     (
@@ -468,6 +510,10 @@ pub(super) async fn run(
             "pipe:0",
             "-map",
             "0:a:0",
+            "-filter_threads",
+            "1",
+            "-af",
+            audio::MASTER,
             "-c:a",
             "libmp3lame",
             "-b:a",

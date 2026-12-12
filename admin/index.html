@@ -113,6 +113,7 @@
     <form id="playlist-create-form" class="modal-content">
       <header class="modal-header px-3 py-2"><h2 id="create-title" class="h5 modal-title">Новый плейлист</h2><button id="create-close" type="button" class="btn-close" title="Закрыть окно создания плейлиста" aria-label="Закрыть окно создания плейлиста"></button></header>
       <div class="modal-body p-3">
+        <div class="form-check form-switch my-2"><input id="create-jingle" class="form-check-input" type="checkbox" role="switch" aria-describedby="create-jingle-help"><label for="create-jingle" class="form-check-label">Джинглы</label><div class="form-text" id="create-jingle-help">Прибавка громкости для всей папки (+1,5 дБ).</div></div>
         <label for="playlist-name" class="form-label">Название плейлиста</label>
         <div class="d-flex gap-2">
           <input id="playlist-name" class="form-control" maxlength="120" required autocomplete="off">
@@ -131,6 +132,7 @@
       <div class="modal-body p-3">
         <label for="settings-name" class="form-label">Название плейлиста</label>
         <input id="settings-name" class="form-control mb-3" maxlength="120" required autocomplete="off">
+        <div class="form-check form-switch my-2"><input id="settings-jingle" class="form-check-input" type="checkbox" role="switch" aria-describedby="settings-jingle-help"><label for="settings-jingle" class="form-check-label">Джинглы</label><div class="form-text" id="settings-jingle-help">Прибавка громкости для всей папки (+1,5 дБ).</div></div>
         <div class="form-check form-switch mb-3"><input id="settings-enabled" class="form-check-input" type="checkbox" role="switch"><label class="form-check-label" for="settings-enabled">Участвует в эфире</label></div>
         <div class="settings-section">
           <div class="form-check mb-2"><input id="settings-interval-enabled" class="form-check-input" type="checkbox"><label class="form-check-label" for="settings-interval-enabled">Включать через каждые N песен</label></div>

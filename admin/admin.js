@@ -206,7 +206,7 @@
     if (playlistBusy || uploading || libraryLoading || $('create-dialog').open) return;
     closePlaylistMenu(); clearTimeout(searchTimer); createCycle++;
     clearTimeout(createCloseTimer); createCloseTimer = undefined;
-    $('playlist-name').value = ''; $('create-status').textContent = ''; $('create-error').hidden = true;
+    $('create-jingle').checked = false; $('playlist-name').value = ''; $('create-status').textContent = ''; $('create-error').hidden = true;
     $('create-dialog').showModal(); $('playlist-name').focus({preventScroll: true});
   });
   $('playlist-create-form').addEventListener('submit', async event => {
@@ -220,7 +220,7 @@
     $('create-status').textContent = ''; $('app-error').hidden = true; $('playlist-status').textContent = '';
     let succeeded = false;
     try {
-      await request('/admin/api/playlists', {method: 'POST', headers: mutationHeaders(), body: JSON.stringify({name})});
+      await request('/admin/api/playlists', {method: 'POST', headers: mutationHeaders(), body: JSON.stringify({name, jingle: $('create-jingle').checked})});
       if (cycle !== createCycle || !$('create-dialog').open) return;
       await library();
       if (cycle !== createCycle || !$('create-dialog').open) return;
@@ -275,6 +275,7 @@
       if (cycle !== settingsCycle || filter !== settingsId || !csrf) return;
       const s = data.settings; settingsOriginal = s;
       $('settings-delivery-hint').textContent=data.playback_delay_seconds?'HLS: сервер запускает выпуск на 10 минут раньше. Здесь указано желаемое время прослушивания. Запуск после песни может произойти позже.':'Здесь указано время запуска на сервере. Запуск после песни может произойти позже.';
+      $('settings-jingle').checked = !!s.jingle;
       $('settings-name').value = s.name; $('settings-enabled').checked = s.enabled;
       $('settings-interval-enabled').checked = s.every !== null; $('settings-every').value = s.every ?? 4;
       $('settings-schedule-enabled').checked = s.schedule_at !== null;
@@ -294,7 +295,7 @@
     if ((schedule_at !== null && !Number.isSafeInteger(schedule_at)) || (every !== null && (!Number.isSafeInteger(every) || every < 1 || every > 10000))) {
       $('settings-error').textContent = 'Проверьте дату и количество песен.'; $('settings-error').hidden = false; return;
     }
-    const body = {name: $('settings-name').value.trim(), revision: settingsOriginal.revision, enabled: $('settings-enabled').checked, every, schedule_at, interrupt: $('settings-interrupt').value === 'true'};
+    const body = {name: $('settings-name').value.trim(), revision: settingsOriginal.revision, enabled: $('settings-enabled').checked, jingle: $('settings-jingle').checked, every, schedule_at, interrupt: $('settings-interrupt').value === 'true'};
     settingsPending = true; playlistBusy = true; selectionControls();
     for (const control of $('playlist-settings-form').elements) control.disabled = true;
     $('settings-dialog').setAttribute('aria-busy','true'); $('settings-error').hidden = true; $('settings-status').textContent = '';

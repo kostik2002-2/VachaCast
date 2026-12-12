@@ -14,6 +14,8 @@ pub struct PlaylistSettings {
     pub schedule_at: Option<i64>,
     pub interrupt: bool,
     #[serde(default)]
+    pub jingle: Option<bool>,
+    #[serde(default)]
     pub schedule_status: String,
 }
 
@@ -111,7 +113,7 @@ impl Db {
     pub fn playlist_settings(&self, id: &str) -> Result<PlaylistSettings> {
         let c = self.connection.lock().unwrap();
         ensure!(id != "main", "Invalid playlist settings");
-        c.query_row("SELECT p.name,p.revision,coalesce(s.enabled,0),s.every_n,s.schedule_at,coalesce(s.interrupt,0),coalesce(s.schedule_status,'off') FROM playlists p LEFT JOIN playlist_settings s ON s.playlist_id=p.id WHERE p.id=?1", [id], |r| Ok(PlaylistSettings {name:r.get(0)?,revision:r.get(1)?,enabled:r.get(2)?,every:r.get(3)?,schedule_at:r.get(4)?,interrupt:r.get(5)?,schedule_status:r.get(6)?})).optional()?.context("Playlist missing")
+        c.query_row("SELECT p.name,p.revision,coalesce(s.enabled,0),s.every_n,s.schedule_at,coalesce(s.interrupt,0),coalesce(s.schedule_status,'off'),EXISTS(SELECT 1 FROM jingle_folders WHERE playlist_id=p.id) FROM playlists p LEFT JOIN playlist_settings s ON s.playlist_id=p.id WHERE p.id=?1", [id], |r| Ok(PlaylistSettings {name:r.get(0)?,revision:r.get(1)?,enabled:r.get(2)?,every:r.get(3)?,schedule_at:r.get(4)?,interrupt:r.get(5)?,schedule_status:r.get(6)?,jingle:Some(r.get(7)?)})).optional()?.context("Playlist missing")
     }
     pub fn save_playlist_settings(
         &self,
@@ -195,6 +197,9 @@ impl Db {
             .filter(|o| o.0 == input.enabled && o.1 == input.every)
             .map(|o| o.5)
             .unwrap_or(counter);
+        if let Some(jingle) = input.jingle {
+            super::playlists::set_jingle(&tx, id, jingle)?;
+        }
         tx.execute("INSERT INTO playlist_settings(playlist_id,enabled,every_n,baseline,schedule_at,interrupt,schedule_status) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(playlist_id) DO UPDATE SET enabled=excluded.enabled,every_n=excluded.every_n,baseline=excluded.baseline,schedule_at=excluded.schedule_at,interrupt=excluded.interrupt,schedule_status=excluded.schedule_status", params![id,input.enabled,input.every,baseline,input.schedule_at,input.interrupt,status])?;
         tx.execute(
             "UPDATE playlists SET name=?1,name_key=?2,revision=revision+1 WHERE id=?3",
@@ -313,6 +318,26 @@ mod tests {
         )
         .unwrap();
         (root, db, p.id, tracks)
+    }
+    #[test]
+    fn folder_gain_survives_legacy_updates_and_leaves_schedule_intact() {
+        let (root, db, id, _) = lab();
+        settings(&db, &id, Some(3), None, false);
+        let mut v = db.playlist_settings(&id).unwrap();
+        assert_eq!(v.jingle, Some(false));
+        v.jingle = Some(true);
+        db.save_playlist_settings(&id, &v, 100).unwrap();
+        let mut old = db.playlist_settings(&id).unwrap();
+        old.jingle = None;
+        db.save_playlist_settings(&id, &old, 101).unwrap();
+        let mut saved = db.playlist_settings(&id).unwrap();
+        assert_eq!(saved.jingle, Some(true));
+        assert_eq!(saved.every, Some(3));
+        saved.jingle = Some(false);
+        db.save_playlist_settings(&id, &saved, 102).unwrap();
+        assert_eq!(db.playlist_settings(&id).unwrap().jingle, Some(false));
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
     }
     fn settings(db: &Db, id: &str, every: Option<i64>, scheduled: Option<i64>, interrupt: bool) {
         let mut s = db.playlist_settings(id).unwrap();

@@ -67,6 +67,8 @@ async fn index(State(app): State<App>, headers: HeaderMap) -> Response {
 #[serde(deny_unknown_fields)]
 struct Create {
     name: String,
+    #[serde(default)]
+    jingle: bool,
 }
 async fn create(State(app): State<App>, headers: HeaderMap, Json(input): Json<Create>) -> Response {
     if let Some(r) = guard(&app, &headers, true) {
@@ -76,7 +78,7 @@ async fn create(State(app): State<App>, headers: HeaderMap, Json(input): Json<Cr
         return busy();
     };
     let _gate = app.library_gate.lock().await;
-    match app.db.create_playlist(&input.name) {
+    match app.db.create_folder(&input.name, input.jingle) {
         Ok(playlist) => (StatusCode::CREATED, Json(json!({"playlist":playlist}))).into_response(),
         Err(e) => problem(e),
     }

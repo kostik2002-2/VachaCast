@@ -1,21 +1,12 @@
-# Global audio transitions (0.3.0 / SQLite7)
+# Broadcast audio (0.7.0)
 
-Settings → Эфир и переходы offers 0, 1, 2 or 3 seconds and an explicit Save.
-Default0 keeps the existing music-frame-copy route. Positive settings use
-FFmpeg decoding, linear complementary fades (`afade`/`amix`, `tri`) and one continuous
-libmp3lame320kbps stereo44.1kHz output encoder. Both Icecast MP3 and HLS receive
-that same encoded output. The renderer always reads immutable catalog MP3s;
-its PCM/output is never imported or saved back, so repeated broadcasts do not
-create successive lossy generations. Mixing still requires one lossy output
-encode; this is not lossless PCM, a measured audibility guarantee or sample-gapless.
+Settings → Эфир и переходы lets the owner select a fixed duration (0–3 seconds) or Умные переходы. Save applies the preference at the next available boundary. Smart mode retains the manual value. It overlaps only quiet edges of both tracks, up to three seconds, using momentary loudness relative to the programme. Strong attacks and missing analysis get a clean cut. This is an energy heuristic with no speech classifier.
 
-Changes apply at song boundaries without reconnecting Icecast or restarting
-the station. Changing a positive duration affects the next prepared boundary.
-Entering positive mode from0 starts the next song in the new encoder; the first
-actual overlap follows that song. Returning to0 finishes the current rendered
-song and flushes the encoder before the next song returns to frame copy.
-Encoder delay/padding and MP3 frame timing remain; no silent gap is deliberately
-inserted. Metadata switches to the incoming primary song at the overlap start.
+A single low-priority worker scans new uploads and the existing catalog. It stores loudness, range, bass and treble corrections, cue points and quiet-edge lengths by track ID and audio hash. Failed scans retry after one hour. During analysis the output uses a fixed level adjustment and the master limiter. The next play uses the completed profile.
+
+Long edge silence below −60 dB is shortened with 80/120 ms margins. Abrupt edges can receive 40/60 ms padding. Internal pauses stay intact. The decoder applies bounded equalization, three-band compression and gain per track. The Джинглы switch on an extra playlist adds 1.5 dB before limiting and leaves scheduling and selection alone. Actual gain depends on peak limiting.
+
+All durations including zero use a continuous MP3 320 kbps stereo 44.1 kHz encoder shared by Icecast and HLS. Source MP3 files stay intact. Each broadcast involves a lossy encode. A missing filter or encoder at session startup triggers a logged frame-copy fallback. Metadata switches at the overlap start.
 The outgoing track remains protected from deletion until its tail is sent.
 
 For very short files overlap is capped at half of each song's actual available
@@ -32,23 +23,20 @@ Future Air times account for normal overlaps and these schedule exceptions.
 Keep the existing FFmpeg dependency rather than add a mixer service or hand-write
 DSP. Rust supervises bounded PCM buffers (at most3sec outgoing tail and6sec
 incoming probe), temporary overlap files, bounded encoded-frame channels, process
-lifetimes and the shared paced MP3/HLS clock. No gain/limiter or original rewrite.
+lifetimes and the shared paced MP3/HLS clock. The shared limiter runs at four times the output sample rate.
 The standard `afade` and `amix` filters avoid an FFmpeg6.1 `acrossfade` EOF
 edge case with bounded one-second inputs. Mixing has normalization disabled,
 complementary linear gains and exact sample-count validation. Temporary files are removed on success or
 failure. Runtime failures are reported and use the existing engine retry path.
 
-SQLite6→7 adds only `audio_settings(singleton,transition_seconds,revision)` with
-initial0/revision0. Existing tables, credentials and playlist memberships are
-preserved. Backups include the new table. Owner changes use revision CAS,
-session/CSRF/Origin guards, and check FFmpeg afade/amix/libmp3lame availability.
+SQLite schema 10 gains three auxiliary tables: `audio_profiles`, `smart_transitions` and `jingle_folders`. Existing revision checks and owner session protections apply. Manual seconds and the smart flag are saved atomically.
 
 ## Verification
 
 `tools/transitions_integration_test.py` creates only disposable synthetic audio,
 separate loopback ports, an Icecast and a real engine. It checks two real song
 boundaries, detects both source tones in the overlap, decodes actual MP3/HLS,
-checks zero-mode source frame identity and immutable originals, and rejects
+checks zero-mode separation and immutable originals, and rejects
 outgoing deletion. `--controls --seconds 2` also exercises live setting changes,
-pause/resume, stale revisions and both schedule modes. Private captures and
+pause/resume, stale revisions and both schedule modes. `--smart --seconds 0` checks cue trimming and adaptive overlap on generated fades. Private captures and
 infrastructure reports remain outside Git. No separate public station is changed.

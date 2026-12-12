@@ -35,6 +35,14 @@ fn playlist_rows(c: &Connection) -> Result<Vec<Playlist>> {
     })?
     .collect::<rusqlite::Result<_>>()?)
 }
+pub(super) fn set_jingle(c: &Connection, id: &str, enabled: bool) -> Result<()> {
+    if enabled {
+        c.execute("INSERT OR IGNORE INTO jingle_folders VALUES(?1)", [id])?;
+    } else {
+        c.execute("DELETE FROM jingle_folders WHERE playlist_id=?1", [id])?;
+    }
+    Ok(())
+}
 impl Db {
     pub fn move_tracks(&self, id: &str, revision: i64, ids: &[String]) -> Result<()> {
         ensure!(
@@ -153,7 +161,11 @@ impl Db {
             })
             .collect())
     }
+    #[cfg(test)]
     pub fn create_playlist(&self, name: &str) -> Result<Playlist> {
+        self.create_folder(name, false)
+    }
+    pub fn create_folder(&self, name: &str, jingle: bool) -> Result<Playlist> {
         let name = name.trim();
         ensure!(
             !name.is_empty()
@@ -178,6 +190,7 @@ impl Db {
             "INSERT INTO playlists(id,name,name_key) VALUES(?1,?2,?3)",
             params![id, name, key],
         )?;
+        set_jingle(&tx, &id, jingle)?;
         tx.commit()?;
         Ok(Playlist {
             id,

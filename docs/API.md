@@ -178,15 +178,17 @@ Open Player keeps target=_blank and rel=noopener.
 Owner pages `/admin/settings` and `/admin/about` share the administration session. Settings, password rotation, database download, storage and About endpoints are specified in [SETTINGS.md](SETTINGS.md). Nowplaying adds an optional `station` object with `name`, `description` and fixed `timezone: Europe/Moscow`; legacy endpoint names and all audio URLs remain compatible.
 
 
-## Global transitions (schema7)
+## Audio options (schema 10)
+
+Playlist creation and playlist settings accept an optional boolean `jingle`. New folders default to false. Omitting it on edit preserves the saved gain flag. Playlist settings return the current boolean. It adds 1.5 dB before limiting when the playlist is the playback origin.
 
 `GET /admin/api/transitions` requires an owner session and returns
-`{settings:{seconds,revision},active_seconds,mode,pending}`.
+`{settings:{seconds,smart,revision},active_seconds,active_smart,mode,pending}`.
 `POST` requires the same session, CSRF token and same-origin rules as other owner
-writes; body `{seconds:0|1|2|3,revision}`. A stale revision returns409, invalid
+writes; body `{seconds:0|1|2|3,smart?:boolean,revision}`. A stale revision returns409, invalid
 range400, unavailable FFmpeg mixing support503. Successful writes return the
 saved settings and a message. Settings persist independently of station identity.
-The additive public stream fields describe requested and active transitions;
+When smart is true, seconds is retained for manual mode. Omitting smart selects manual mode. The public stream field `smart_transitions` indicates the active choice. The additive public stream fields describe requested and active transitions;
 `mode` is either `mp3_frame_copy` or `pcm_crossfade_mp3`.
 See [TRANSITIONS.md](TRANSITIONS.md) for timing and encoding limitations.
 

@@ -18,17 +18,21 @@ def frames(data):
  return result
 
 def main():
- ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--binary',type=Path,required=True);ap.add_argument('--icecast',type=Path,required=True);ap.add_argument('--seconds',nargs='+',type=int,default=[0,1,2,3]);ap.add_argument('--controls',action='store_true');ap.add_argument('--starts',type=int,default=3);a=ap.parse_args()
+ ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--binary',type=Path,required=True);ap.add_argument('--icecast',type=Path,required=True);ap.add_argument('--seconds',nargs='+',type=int,default=[0,1,2,3]);ap.add_argument('--controls',action='store_true');ap.add_argument('--smart',action='store_true');ap.add_argument('--starts',type=int,default=3);a=ap.parse_args()
  (ROOT/'private').mkdir(exist_ok=True);report={'passed':False,'modes':[]}
+ if a.smart and (a.controls or a.starts<3):
+  ap.error("Smart exercise needs at least three tracks and separate manual controls")
  for fade in a.seconds:
   lab=Path(tempfile.mkdtemp(dir=ROOT/'private',prefix=f'transition-{fade}-'));data=lab/'data';hp,ip=port(),port();base=f'http://127.0.0.1:{hp}'
   password=secrets.token_hex(24);source=secrets.token_hex(24);env={**os.environ,'VACHACAST_DATA':str(data),'VACHACAST_SITE':str(lab/'site'),'VACHACAST_BIND':f'127.0.0.1:{hp}','VACHACAST_ICECAST':f'127.0.0.1:{ip}','VACHACAST_SOURCE_PASSWORD':source,'VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false','RUST_LOG':'info'}
   originals=[];ids=[]
   for i,freq in enumerate([330,880,550] if a.controls else [330,880]):
-   path=lab/f'{i}.mp3';subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i',f'sine=frequency={freq}:duration=10','-ar','44100','-ac','2','-c:a','libmp3lame','-b:a','320k','-metadata',f'artist=Transition{i}','-metadata',f'title=Tone{i}',str(path)],check=True)
+   envelope=['-af','afade=t=in:d=3,afade=t=out:st=7:d=3,adelay=500:all=1,apad=pad_dur=0.5'] if a.smart else []
+   path=lab/f'{i}.mp3';subprocess.run(['ffmpeg','-nostdin','-v','error','-f','lavfi','-i',f'sine=frequency={freq}:duration=10',*envelope,'-ar','44100','-ac','2','-c:a','libmp3lame','-b:a','320k','-metadata',f'artist=Transition{i}','-metadata',f'title=Tone{i}',str(path)],check=True)
    item=subprocess.run([str(a.binary.resolve()),'import',str(path)],env=env,check=True,capture_output=True,text=True);ids.append(json.loads(item.stdout.strip().splitlines()[-1])['id']);originals.append(path)
   with sqlite3.connect(data/'vachacast.sqlite3') as db:
    db.executemany('INSERT INTO playlist_tracks VALUES(?,?)',[('main',i) for i in ids[:2]]);db.executemany('INSERT INTO queue(track_id) VALUES(?)',[(ids[i%2],) for i in range(12)]);db.execute('UPDATE audio_settings SET transition_seconds=?',(fade,))
+   if a.smart:db.execute('INSERT INTO smart_transitions VALUES(1)')
   before={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (data/'library').glob('*.mp3')}
   resources=a.icecast.resolve().parent.parent/'share/icecast2';cfg=lab/'icecast.xml';cfg.write_text(f'<icecast><location>Transition lab</location><admin>test@example.invalid</admin><hostname>localhost</hostname><limits><clients>20</clients><sources>2</sources><source-timeout>8</source-timeout><queue-size>131072</queue-size><burst-size>16384</burst-size></limits><authentication><source-password>{source}</source-password><relay-password>{source}</relay-password><admin-user>admin</admin-user><admin-password>{source}</admin-password></authentication><listen-socket><port>{ip}</port><bind-address>127.0.0.1</bind-address></listen-socket><paths><basedir>{lab}</basedir><logdir>{lab}</logdir><webroot>{resources}/web</webroot><adminroot>{resources}/admin</adminroot></paths><logging><accesslog>-</accesslog><errorlog>-</errorlog><loglevel>2</loglevel></logging><security><chroot>0</chroot></security></icecast>')
   ilog=(lab/'ice.log').open('wb');elog=(lab/'engine.log').open('wb');ice=subprocess.Popen([str(a.icecast.resolve()),'-c',str(cfg)],stdout=ilog,stderr=ilog);engine=subprocess.Popen([str(a.binary.resolve()),'serve'],env=env,stdout=elog,stderr=elog)
@@ -64,7 +68,7 @@ def main():
     air=req('/admin/api/air');current=air['current']
     if current and (not starts or current['play_id']!=starts[-1]['play_id']):
      starts.append(current)
-     if fade and len(starts)==2:
+     if fade and not a.smart and len(starts)==2:
       old=starts[0]['track']['id'];revision=req('/admin/api/tracks/'+old)['revision'];req('/admin/api/tracks/'+old+'/delete',{'revision':revision},409);protected=True
     if time.monotonic()>=end:raise AssertionError('No three real track starts: '+json.dumps(req('/api/status')))
     time.sleep(.08)
@@ -88,10 +92,10 @@ def main():
     broadcast=req('/admin/api/broadcast')['broadcast'];req('/admin/api/broadcast',{'paused':False,'revision':broadcast['revision']})
     second=wait_next(first);assert abs(second['started_at']-first['started_at']-11)<.5,(first,second)
     set_fade(0);third=wait_next(second);until=time.monotonic()+5
-    while req('/admin/api/transitions')['mode']!='mp3_frame_copy':
+    while req('/admin/api/transitions')['active_seconds']!=0:
      assert time.monotonic()<until;time.sleep(.05)
     assert abs(third['started_at']-second['started_at']-10)<.5
-    set_fade(3);fourth=wait_next(third);assert abs(fourth['started_at']-third['started_at']-10.031)<.5
+    set_fade(3);fourth=wait_next(third);assert abs(fourth['started_at']-third['started_at']-7.1)<.5
     fifth=wait_next(fourth);assert abs(fifth['started_at']-fourth['started_at']-7)<.5
     playlist=req('/admin/api/playlists',{'name':'Scheduled synthetic tone'},201)['playlist']
     # Configure the disposable database only. Owner storage is never used.
@@ -112,11 +116,22 @@ def main():
    assert len(recording)>300000 and not capture_errors,(len(recording),capture_errors)
    differences=[starts[i+1]['started_at']-starts[i]['started_at'] for i in range(len(starts)-1)]
    expected=10-fade if fade else 10.031020408163265
-   assert all(abs(d-expected)<.4 for d in differences),(fade,differences,expected)
+   if a.smart:
+    with sqlite3.connect(data/'vachacast.sqlite3') as db:
+     profiles={k:json.loads(v) for k,v in db.execute('SELECT track_id,profile FROM audio_profiles')}
+    assert len(profiles)==2 and all(9.9<p['duration']<10.4 for p in profiles.values()),profiles
+    for i,interval in enumerate(differences[1:],1):
+     previous=profiles[starts[i]['track']['id']]
+     following=profiles[starts[i+1]['track']['id']]
+     overlap=min(previous['tail'],following['head'])
+     assert overlap>0 and abs(interval-(previous['duration']-overlap))<.4,(profiles,interval)
+   else:assert all(abs(d-expected)<.4 for d in differences),(fade,differences,expected)
    wire=frames(bytes(recording));assert len(wire)>250
    capture=lab/'capture.mp3';capture.write_bytes(b''.join(wire))
-   raw=subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-i',str(capture),'-f','f32le','-ar','44100','-ac','1','pipe:1'],check=True,capture_output=True).stdout
-   pcm=np.frombuffer(raw,dtype='<f4');assert np.isfinite(pcm).all() and np.max(np.abs(pcm))<1
+   raw=subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-i',str(capture),'-f','f32le','-ar','44100','-ac','2','pipe:1'],check=True,capture_output=True).stdout
+   stereo=np.frombuffer(raw,dtype='<f4').reshape(-1,2)
+   assert np.isfinite(stereo).all() and np.max(np.abs(stereo))<1
+   pcm=stereo.mean(axis=1)
    n=4096;hop=882;win=np.hanning(n);tones=[win*np.exp(-2j*np.pi*f*np.arange(n)/44100) for f in [330,880]];both=[]
    for i in range(0,len(pcm)-n,hop):
     segment=pcm[i:i+n];amps=[2*abs(np.dot(segment,t))/win.sum() for t in tones];both.append(all(v>.01 for v in amps))
@@ -125,13 +140,15 @@ def main():
     if value:count+=1
     elif count:lengths.append(count*hop/44100);count=0
    longest=max(lengths,default=0)
-   if fade:assert fade*.65<=longest<=(3.25 if a.controls else fade+.25),(fade,longest,lengths)
+   if a.smart:assert longest<3.25,longest
+   elif fade:assert fade*.65<=longest<=(3.25 if a.controls else fade+.25),(fade,longest,lengths)
    else:
-    known={hashlib.sha256(f).digest() for path in originals for f in frames(path.read_bytes())};assert all(hashlib.sha256(f).digest() in known for f in wire);assert longest<=.15,longest
+    assert req('/admin/api/transitions')['mode']=='pcm_crossfade_mp3'
+    assert longest<=.15,longest
    hls_decode=subprocess.run(['ffmpeg','-nostdin','-v','error','-xerror','-i',base+'/hls/live.m3u8','-t','2','-f','null','-'],capture_output=True,timeout=15)
    assert hls_decode.returncode==0,hls_decode.stderr.decode('utf8','replace')
    assert before=={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (data/'library').glob('*.mp3')}
-   report['modes'].append({'seconds':fade,'controls':control_result,'start_intervals':differences,'both_tones_seconds':longest,'wire_frames':len(wire),'sample_peak':float(np.max(np.abs(pcm))),'hls_decode':True,'outgoing_track_protected':protected if fade else None,'original_library_unchanged':True})
+   report['modes'].append({'seconds':fade,'smart':a.smart,'controls':control_result,'start_intervals':differences,'both_tones_seconds':longest,'wire_frames':len(wire),'sample_peak':float(np.max(np.abs(stereo))),'hls_decode':True,'outgoing_track_protected':protected if fade else None,'original_library_unchanged':True})
    print(json.dumps(report['modes'][-1]),flush=True)
   except Exception:
    print('FAIL_LOG_DIRECTORY',lab,flush=True);raise

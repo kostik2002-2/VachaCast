@@ -48,6 +48,8 @@ struct Forecast {
     queue: VecDeque<Track>,
     counter: i64,
     transition: u8,
+    profiles: std::sync::Arc<HashMap<String, crate::audio::Profile>>,
+    smart: bool,
 }
 impl Forecast {
     fn label(&self, id: &str) -> AirPlaylist {
@@ -147,10 +149,15 @@ impl Forecast {
         if let Some((incoming, _, kind)) = candidate
             && kind != "scheduled"
         {
-            return full
-                - f64::from(self.transition)
-                    .min(track.duration / 2.)
-                    .min(incoming.duration / 2.);
+            let overlap = if self.smart {
+                self.profiles
+                    .get(&track.id)
+                    .zip(self.profiles.get(&incoming.id))
+                    .map_or(0., |(a, b)| a.overlap(*b))
+            } else {
+                f64::from(self.transition)
+            };
+            return full - overlap.min(track.duration / 2.).min(incoming.duration / 2.);
         }
         full
     }
@@ -221,10 +228,29 @@ impl Db {
         let c = self.connection.lock().unwrap();
         let delivery = delivery::read(&c)?;
         let delay = delivery.delay_seconds();
-        let tracks: HashMap<_, _> = read_tracks_from(&c, 0)?
+        let smart: bool =
+            c.query_row("SELECT EXISTS(SELECT 1 FROM smart_transitions)", [], |r| {
+                r.get(0)
+            })?;
+        let mut profiles = HashMap::new();
+        {
+            let mut q=c.prepare("SELECT a.track_id,a.profile FROM audio_profiles a JOIN tracks t ON t.id=a.track_id AND t.audio_hash=a.source_hash WHERE a.profile IS NOT NULL")?;
+            for row in q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+                let (id, raw) = row?;
+                if let Ok(p) = serde_json::from_str::<crate::audio::Profile>(&raw) {
+                    profiles.insert(id, p);
+                }
+            }
+        }
+        let mut tracks: HashMap<_, _> = read_tracks_from(&c, 0)?
             .into_iter()
             .map(|t| (t.id.clone(), t))
             .collect();
+        for (id, p) in &profiles {
+            if let Some(t) = tracks.get_mut(id) {
+                t.duration = p.duration;
+            }
+        }
         let labels = {
             let mut s = c.prepare("SELECT id,name FROM playlists")?;
             s.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
@@ -283,11 +309,17 @@ impl Db {
             rules,
             queue,
             counter,
-            transition: c.query_row(
-                "SELECT transition_seconds FROM audio_settings WHERE singleton=1",
-                [],
-                |r| r.get(0),
-            )?,
+            profiles: std::sync::Arc::new(profiles),
+            smart,
+            transition: if smart {
+                3
+            } else {
+                c.query_row(
+                    "SELECT transition_seconds FROM audio_settings WHERE singleton=1",
+                    [],
+                    |r| r.get(0),
+                )?
+            },
         };
         let mut history = Vec::new();
         {
@@ -462,6 +494,7 @@ mod tests {
         let track = tracks.iter().find(|t| t.id == id).unwrap().clone();
         let play = db.start(seq, &id, 100.).unwrap();
         db.save_transition_settings(crate::db::TransitionSettings {
+            smart: false,
             seconds: 2,
             revision: 0,
         })

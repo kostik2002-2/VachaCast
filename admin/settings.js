@@ -29,11 +29,20 @@
       $('storage-tracks').textContent=value.media.tracks;
     }catch(error){$('storage-error').textContent=error.message;}
   }
+  function showTransition() {
+    const smart = $('transition-smart').checked;
+    $('transition-seconds').disabled = smart;
+    $('transition-mode').textContent = smart ? 'Автоматическое наложение до 3 секунд.' : 'Длительность задаётся вручную.';
+  }
   async function transitions(){
     try{const value=await(await request('/admin/api/transitions')).json();transitionRevision=value.settings.revision;
-      if(!transitionDirty)$('transition-seconds').value=String(value.settings.seconds);
-      $('transition-mode').textContent=value.settings.seconds===0?'Без наложения и повторного сжатия.':'Эфир: плавное наложение и один проход MP3 320. Исходные файлы сохраняются.';
-      $('transition-seconds').disabled=false;$('transition-save').disabled=false;
+      if (!transitionDirty) {
+        $('transition-seconds').value = String(value.settings.seconds);
+        $('transition-smart').checked = !!value.settings.smart;
+      }
+      $('transition-smart').disabled = false;
+      showTransition();
+      $('transition-save').disabled = false;
     }catch(error){message('transition-status',error.message,true);}
   }
   function streamLinks(){
@@ -84,14 +93,21 @@
       try{const value=await(await request('/admin/api/playback',{method:'POST',headers:headers(),body:JSON.stringify({mode:$('playback-mode').value,revision:playbackRevision})})).json();playbackRevision=value.settings.revision;playbackDirty=false;message('playback-status',value.message);}
       catch(error){message('playback-status',error.message,true);}finally{$('playback-save').disabled=false;}
     });
+    $('transition-smart').addEventListener('change', () => {
+      transitionDirty = true;
+      showTransition();
+      message('transition-status', '');
+    });
     $('transition-seconds').addEventListener('change',()=>{transitionDirty=true;message('transition-status','');});
     $('transitions-form').addEventListener('submit',async event=>{
       event.preventDefault();if($('transition-save').disabled)return;$('transition-save').disabled=true;
+      $('transition-smart').disabled = true;
+      $('transition-seconds').disabled = true;
       message('transition-status','Сохраняем…');
-      try{const value=await(await request('/admin/api/transitions',{method:'POST',headers:headers(),body:JSON.stringify({seconds:Number($('transition-seconds').value),revision:transitionRevision})})).json();
+      try{const value=await(await request('/admin/api/transitions',{method:'POST',headers:headers(),body:JSON.stringify({smart:$('transition-smart').checked,seconds:Number($('transition-seconds').value),revision:transitionRevision})})).json();
         transitionRevision=value.settings.revision;transitionDirty=false;message('transition-status','Настройка сохранена. Применится со следующей песни.');
-        $('transition-mode').textContent=value.settings.seconds===0?'Без наложения и повторного сжатия.':'Эфир: плавное наложение и один проход MP3 320. Исходные файлы сохраняются.';
-      }catch(error){message('transition-status',error.message,true);}finally{$('transition-save').disabled=false;}
+        showTransition();
+      }catch(error){message('transition-status',error.message,true);}finally{$('transition-save').disabled=false;$('transition-smart').disabled=false;showTransition();}
     });
     $('radio-form').addEventListener('input',()=>{dirty=true;message('radio-status','');});
     $('radio-form').addEventListener('submit',async event=>{

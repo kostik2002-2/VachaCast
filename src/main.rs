@@ -1,4 +1,5 @@
 mod admin;
+mod audio;
 mod compat;
 mod db;
 mod delivery;
@@ -106,6 +107,7 @@ struct Live {
     connections: Option<u64>,
     fading: Option<(String, u64)>,
     active_transition: u8,
+    active_smart: bool,
     rendered: bool,
 }
 #[derive(Clone)]
@@ -303,7 +305,7 @@ fn snapshot(app: &App) -> Result<Value> {
         .unwrap_or(at);
     let upcoming:Vec<_>=queue.iter().filter_map(|(seq,id)|tracks.iter().find(|t|&t.id==id).map(|t|{let entry=json!({"id":seq,"song":song(t),"played_at":predicted,"duration":t.duration,"playlist":"Music","estimated":true});predicted+=t.duration;entry})).take(10).collect();
     Ok(
-        json!({"schema_version":1,"station":{"name":identity.name,"description":identity.description,"timezone":"Europe/Moscow"},"server_time":at,"is_online":online,"broadcast":broadcast,"now_playing":current,"playing_next":upcoming.first(),"song_history":past,"upcoming":upcoming,"listeners":app.statistics.active(at),"stream":{"mp3":"/listen/vachacast/radio.mp3","hls":"/hls/live.m3u8","mode":if live.rendered {"pcm_crossfade_mp3"}else{"mp3_frame_copy"},"transition_seconds":live.active_transition,"transition_requested":app.db.transition_settings()?.seconds,"hls_window_seconds":app.config.hls_segments as f64*230.*1152./44100.,"hls_fresh":at-live.last_segment<15.},"error":live.error}),
+        json!({"schema_version":1,"station":{"name":identity.name,"description":identity.description,"timezone":"Europe/Moscow"},"server_time":at,"is_online":online,"broadcast":broadcast,"now_playing":current,"playing_next":upcoming.first(),"song_history":past,"upcoming":upcoming,"listeners":app.statistics.active(at),"stream":{"mp3":"/listen/vachacast/radio.mp3","hls":"/hls/live.m3u8","mode":if live.rendered {"pcm_crossfade_mp3"}else{"mp3_frame_copy"},"smart_transitions":live.active_smart,"transition_seconds":live.active_transition,"transition_requested":app.db.transition_settings()?.seconds,"hls_window_seconds":app.config.hls_segments as f64*230.*1152./44100.,"hls_fresh":at-live.last_segment<15.},"error":live.error}),
     )
 }
 fn api_json(result: Result<Value>) -> Response {
@@ -458,11 +460,15 @@ async fn play_session(app: &App, stop: &mut watch::Receiver<bool>) -> Result<()>
         samples: 0,
     };
     let mut last_artist = None;
+    let rendered = mixed::available().await;
+    if !rendered {
+        tracing::error!(event = "audio_filters_unavailable", fallback = "frame_copy");
+    }
     loop {
         if !output.boundary(app, stop).await? {
             return Ok(());
         }
-        if app.db.transition_settings()?.seconds > 0 {
+        if rendered {
             match mixed::run(app, stop, &mut output, &mut last_artist).await? {
                 TrackOutcome::Stopped => return Ok(()),
                 _ => continue,
@@ -699,6 +705,7 @@ async fn main() -> Result<()> {
         tracing::warn!(event="installation_date_unavailable",%error);
     }
     let (tx, rx) = watch::channel(false);
+    let analysis = tokio::spawn(audio::worker(app.clone(), rx.clone()));
     let audio = tokio::spawn(engine(app.clone(), rx.clone()));
     let listener_stats = tokio::spawn(statistics::persist(app.clone(), rx.clone()));
     let stats = tokio::spawn(poll_connections(app, rx));
@@ -720,6 +727,7 @@ async fn main() -> Result<()> {
     })
     .await?;
     audio.await?;
+    analysis.await?;
     stats.await?;
     listener_stats.await?;
     Ok(())
