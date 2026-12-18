@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 — 2026-12-18
+
+- Remove the jingle gain toggle from folder creation.
+- Rename the edit toggle to «Выделить», retaining its description, stored setting and behavior.
+- Preserve the audio engine and folder introductions from 0.8.0.
+
 ## 0.8.0 — 2026-12-18
 
 - Protect the permanent Jingles folder and adopt an existing same-named folder without changing its identity or scheduling.

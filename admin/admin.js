@@ -206,7 +206,7 @@
     if (playlistBusy || uploading || libraryLoading || $('create-dialog').open) return;
     closePlaylistMenu(); clearTimeout(searchTimer); createCycle++;
     clearTimeout(createCloseTimer); createCloseTimer = undefined;
-    $('create-jingle').checked = false; $('playlist-name').value = ''; $('create-status').textContent = ''; $('create-error').hidden = true;
+    $('playlist-name').value = ''; $('create-status').textContent = ''; $('create-error').hidden = true;
     $('create-dialog').showModal(); $('playlist-name').focus({preventScroll: true});
   });
   $('playlist-create-form').addEventListener('submit', async event => {
@@ -220,7 +220,7 @@
     $('create-status').textContent = ''; $('app-error').hidden = true; $('playlist-status').textContent = '';
     let succeeded = false;
     try {
-      await request('/admin/api/playlists', {method: 'POST', headers: mutationHeaders(), body: JSON.stringify({name, jingle: $('create-jingle').checked})});
+      await request('/admin/api/playlists', {method: 'POST', headers: mutationHeaders(), body: JSON.stringify({name})});
       if (cycle !== createCycle || !$('create-dialog').open) return;
       await library();
       if (cycle !== createCycle || !$('create-dialog').open) return;
