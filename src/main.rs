@@ -135,6 +135,11 @@ impl App {
         {
             ids.push(id.clone());
         }
+        if let Ok(Some(id)) = self.db.pending_song()
+            && !ids.contains(&id)
+        {
+            ids.push(id);
+        }
         ids
     }
 }
@@ -145,7 +150,9 @@ struct Selected {
 }
 impl Selected {
     fn scheduled(&self) -> bool {
-        self.extra.as_ref().is_some_and(|s| s.scheduled)
+        self.extra
+            .as_ref()
+            .is_some_and(|s| s.scheduled || s.introduction || s.continuation || s.song.is_some())
     }
     fn main(&self) -> bool {
         self.extra.is_none()
@@ -167,7 +174,19 @@ fn select_next(
     } else {
         app.db.next_extra(now())?
     };
-    if let Some(extra) = extra {
+    if let Some(mut extra) = extra {
+        if extra.introduction {
+            let path = app.config.root.join(&extra.track.path);
+            let valid = !path.is_symlink()
+                && std::fs::read(path)
+                    .ok()
+                    .is_some_and(|b| mp3::scan(&b).is_ok());
+            if !valid {
+                tracing::warn!(event="folder_intro_skipped",track_id=%extra.track.id);
+                extra.track = extra.song.take().context("Missing reserved song")?;
+                extra.introduction = false;
+            }
+        }
         return Ok(Selected {
             track: extra.track.clone(),
             seq: None,

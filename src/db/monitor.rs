@@ -53,12 +53,14 @@ impl Db {
         current.status = "playing".into();
         let history = c
             .prepare(&format!(
-                "{SELECT} WHERE p.id<?1 ORDER BY p.id DESC LIMIT 10"
+                "{SELECT} WHERE p.id<?1 AND coalesce(o.kind,'')<>'intro' ORDER BY p.id DESC LIMIT 10"
             ))?
             .query_map([id], entry)?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         let mut future = c
-            .prepare(&format!("{SELECT} WHERE p.id>?1 ORDER BY p.id LIMIT 10"))?
+            .prepare(&format!(
+                "{SELECT} WHERE p.id>?1 AND coalesce(o.kind,'')<>'intro' ORDER BY p.id LIMIT 10"
+            ))?
             .query_map([id], entry)?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         for next in live.upcoming {

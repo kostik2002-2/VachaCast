@@ -24,7 +24,9 @@ fn neighbors(c: &Connection, play: i64, current: &str, past: bool) -> Result<Vec
     } else {
         "p.id>?1 ORDER BY p.id"
     };
-    let mut s = c.prepare(&format!("{COLUMNS} WHERE {order} LIMIT 200"))?;
+    let mut s = c.prepare(&format!(
+        "{COLUMNS} WHERE coalesce(o.kind,\'\')<>\'intro\' AND {order} LIMIT 200"
+    ))?;
     let mut seen = HashSet::from([current.to_string()]);
     let mut found = Vec::new();
     for item in s.query_map([play], row)? {

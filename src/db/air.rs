@@ -50,6 +50,8 @@ struct Forecast {
     transition: u8,
     profiles: std::sync::Arc<HashMap<String, crate::audio::Profile>>,
     smart: bool,
+    intros: HashMap<String, f64>,
+    pending: Option<(Track, String, String)>,
 }
 impl Forecast {
     fn label(&self, id: &str) -> AirPlaylist {
@@ -78,6 +80,9 @@ impl Forecast {
             .map(|t| (t as f64).max(start))
     }
     fn extra(&mut self, at: f64) -> Option<(Track, String, String)> {
+        if let Some(pending) = self.pending.take() {
+            return Some(pending);
+        }
         for i in 0..self.rules.len() {
             let r = &self.rules[i];
             if r.status == "pending"
@@ -127,7 +132,7 @@ impl Forecast {
     fn natural_end(&self, at: f64, track: &Track, reason: &str) -> f64 {
         let full = at + track.duration;
         if self.transition == 0
-            || reason == "scheduled"
+            || matches!(reason, "scheduled" | "intro" | "paired")
             || self.rules.iter().any(|r| {
                 r.status == "pending"
                     && r.at.is_some_and(|t| t as f64 <= full)
@@ -146,8 +151,9 @@ impl Forecast {
                 .cloned()
                 .map(|t| (t, "main".into(), "main".into()))
         });
-        if let Some((incoming, _, kind)) = candidate
+        if let Some((incoming, id, kind)) = candidate
             && kind != "scheduled"
+            && !self.intros.contains_key(&id)
         {
             let overlap = if self.smart {
                 self.profiles
@@ -164,6 +170,7 @@ impl Forecast {
     fn upcoming(&mut self, mut at: f64) -> Vec<AirEntry> {
         let mut entries = Vec::new();
         while entries.len() < 10 {
+            let paired = self.pending.is_some();
             let next = self.extra(at).or_else(|| {
                 self.queue
                     .pop_front()
@@ -185,8 +192,15 @@ impl Forecast {
                     break;
                 }
             };
+            if !paired {
+                at += self.intros.get(&id).copied().unwrap_or(0.);
+            }
             let natural_end = self.natural_end(at, &track, &reason);
-            let interruption = self.interrupt_at(at, natural_end, reason == "scheduled");
+            let interruption = self.interrupt_at(
+                at,
+                natural_end,
+                reason == "scheduled" || reason == "paired" || self.intros.contains_key(&id),
+            );
             let end = interruption.unwrap_or(natural_end);
             if reason == "main" && interruption.is_none() {
                 self.counter += 1;
@@ -302,7 +316,16 @@ impl Db {
                 .filter_map(|id| tracks.get(&id).cloned())
                 .collect()
         };
+        let intros = {
+            let mut q=c.prepare("SELECT i.playlist_id,t.duration FROM folder_intros i JOIN tracks t ON t.id=i.track_id WHERE t.enabled=-2")?;
+            q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?)))?
+                .collect::<rusqlite::Result<HashMap<_, _>>>()?
+        };
+        let pending =
+            introductions::pending(&c)?.map(|(track, id, _)| (track, id, "paired".into()));
         let mut model = Forecast {
+            intros,
+            pending,
             labels,
             groups,
             bags,
@@ -323,7 +346,7 @@ impl Db {
         };
         let mut history = Vec::new();
         {
-            let mut s=c.prepare("SELECT p.id,p.track_id,p.started,p.ended,p.status,coalesce(o.playlist_id,'main'),coalesce(o.kind,'main') FROM plays p LEFT JOIN play_origins o ON o.play_id=p.id WHERE p.ended IS NOT NULL ORDER BY p.id DESC LIMIT 10")?;
+            let mut s=c.prepare("SELECT p.id,p.track_id,p.started,p.ended,p.status,coalesce(o.playlist_id,'main'),coalesce(o.kind,'main') FROM plays p LEFT JOIN play_origins o ON o.play_id=p.id WHERE p.ended IS NOT NULL AND coalesce(o.kind,'main')<>'intro' ORDER BY p.id DESC LIMIT 10")?;
             for r in s.query_map([], |r| {
                 Ok((
                     r.get::<_, i64>(0)?,
@@ -360,7 +383,11 @@ impl Db {
                 let natural = model
                     .natural_end(started + pause_delta, &track, &reason)
                     .max(at);
-                let interruption = model.interrupt_at(at, natural, reason == "scheduled");
+                let interruption = model.interrupt_at(
+                    at,
+                    natural,
+                    matches!(reason.as_str(), "scheduled" | "intro" | "paired"),
+                );
                 cursor = interruption.unwrap_or(natural);
                 if reason == "main" && interruption.is_none() {
                     model.counter += 1;

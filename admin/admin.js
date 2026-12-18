@@ -112,7 +112,7 @@
     $('search').disabled = playlistBusy;
     $('playlist-move').disabled = blocked || !selected.size || !playlists.length || $('move-dialog').open;
     $('tracks-delete').disabled = blocked || !selected.size;
-    $('playlist-delete').hidden = filter === 'all' || filter === 'unassigned' || filter === 'duplicates' || filter === 'main';
+    $('playlist-delete').hidden = filter === 'all' || filter === 'unassigned' || filter === 'duplicates' || filter === 'main' || !!playlists.find(p=>p.id===filter)?.is_protected;
     $('playlist-delete').disabled = blocked;
     const currentPlaylist = playlists.find(p => p.id === filter);
     $('playlist-heading-actions').hidden = !currentPlaylist || filter === 'main';
@@ -250,6 +250,7 @@
     settingsPending = false; playlistBusy = false;
     for (const control of $('playlist-settings-form').elements) control.disabled = false;
     $('settings-dialog').removeAttribute('aria-busy'); settingsFields(); selectionControls();
+    const system=!!playlists.find(p=>p.id===settingsId)?.is_protected;$('settings-jingle').disabled=system;
   }
   function closeSettings() { if (!settingsPending) $('settings-dialog').close(); }
   $('settings-close').addEventListener('click', closeSettings);
@@ -276,6 +277,10 @@
       const s = data.settings; settingsOriginal = s;
       $('settings-delivery-hint').textContent=data.playback_delay_seconds?'HLS: сервер запускает выпуск на 10 минут раньше. Здесь указано желаемое время прослушивания. Запуск после песни может произойти позже.':'Здесь указано время запуска на сервере. Запуск после песни может произойти позже.';
       $('settings-jingle').checked = !!s.jingle;
+      const system=!!playlists.find(p=>p.id===settingsId)?.is_protected;
+      $('settings-name').readOnly=system;$('settings-jingle').disabled=system;
+      $('folder-intro-panel').hidden=system;
+      if(!system)await loadIntroduction();
       $('settings-name').value = s.name; $('settings-enabled').checked = s.enabled;
       $('settings-interval-enabled').checked = s.every !== null; $('settings-every').value = s.every ?? 4;
       $('settings-schedule-enabled').checked = s.schedule_at !== null;
@@ -310,6 +315,32 @@
     } catch (error) { if (cycle === settingsCycle && $('settings-dialog').open) { $('settings-error').textContent = error.message; $('settings-error').hidden = false; } }
     finally { if (!succeeded && cycle === settingsCycle) finishSettings(); }
   });
+  async function loadIntroduction(){
+    const data=await request('/admin/api/playlists/'+encodeURIComponent(settingsId)+'/intro');
+    const audio=$('folder-intro-audio');audio.pause();audio.removeAttribute('src');audio.hidden=!data.track;
+    $('folder-intro-remove').hidden=!data.track;
+    if(data.track)audio.src='/admin/api/playlists/'+encodeURIComponent(settingsId)+'/intro/audio?v='+data.track.id;
+    $('folder-intro-status').textContent=data.track?'Загружен · '+Math.ceil(data.track.duration)+' секунд.':'Не загружен. MP3 320 CBR или FLAC · до 120 секунд, 32 МиБ.';
+    $('folder-intro-file').value='';
+  }
+  async function changeIntroduction(remove=false){
+    if(settingsPending||!settingsOriginal)return;
+    const file=$('folder-intro-file').files[0];
+    if(!remove&&!file){$('folder-intro-status').textContent='Выберите MP3 или FLAC.';return;}
+    if(file&&file.size>32*1024*1024){$('folder-intro-status').textContent='Максимум 32 МиБ.';return;}
+    settingsPending=true;playlistBusy=true;selectionControls();$('settings-save').disabled=true;
+    $('folder-intro-upload').disabled=true;$('folder-intro-remove').disabled=true;
+    $('folder-intro-status').textContent=remove?'Удаляем…':'Загружаем и проверяем…';
+    try{
+      await request('/admin/api/playlists/'+encodeURIComponent(settingsId)+'/intro',{method:remove?'DELETE':'POST',headers:{'x-vachacast-csrf':csrf,'x-vachacast-revision':String(settingsOriginal.revision),...(!remove?{'content-type':'application/octet-stream'}:{})},...(!remove?{body:file}:{})});
+      const data=await request('/admin/api/playlists/'+encodeURIComponent(settingsId)+'/settings');settingsOriginal.revision=data.settings.revision;
+      await loadIntroduction();await library();
+    }catch(error){$('folder-intro-status').textContent=error.message;}
+    finally{settingsPending=false;playlistBusy=false;$('settings-save').disabled=false;$('folder-intro-upload').disabled=false;$('folder-intro-remove').disabled=false;selectionControls();}
+  }
+  $('folder-intro-upload').addEventListener('click',()=>void changeIntroduction());
+  $('folder-intro-remove').addEventListener('click',()=>void changeIntroduction(true));
+  $('settings-dialog').addEventListener('close',()=>{$('folder-intro-audio').pause();$('folder-intro-audio').removeAttribute('src');});
   $('playlist-settings').append(icon('gear')); $('playlist-move').append(icon('arrow-right'));
   $('tracks-delete').append(icon('trash')); $('playlist-delete').append(icon('trash'));
   function closeMoveDialog() {

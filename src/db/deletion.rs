@@ -37,6 +37,20 @@ impl Db {
         );
         let mut c = self.connection.lock().unwrap();
         let tx = c.transaction()?;
+        if let Some((id, _)) = playlist {
+            ensure!(
+                !introductions::protected(&tx, id)?,
+                "Invalid playlist: protected folder"
+            );
+            ensure!(
+                !tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM intro_reservation WHERE playlist_id=?1)",
+                    [id],
+                    |r| r.get::<_, bool>(0)
+                )?,
+                "Playlist changed: reserved song"
+            );
+        }
         let catalog = read_tracks_from(&tx, 2)?;
         let selected: HashSet<String> = if let Some((id, revision)) = playlist {
             let current: Option<i64> = tx
@@ -257,7 +271,7 @@ mod tests {
             .unwrap();
         assert_eq!(result.deleted, 1);
         assert!(db.catalog().unwrap().is_empty());
-        assert_eq!(db.playlists().unwrap().0.len(), 1);
+        assert_eq!(db.playlists().unwrap().0.len(), 2);
         drop(db);
         fs::remove_dir_all(root).unwrap();
     }

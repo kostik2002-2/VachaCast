@@ -9,6 +9,7 @@ pub struct Playlist {
     pub revision: i64,
     pub track_count: usize,
     pub is_default: bool,
+    pub is_protected: bool,
 }
 #[derive(Clone, Serialize)]
 pub struct PlaylistLabel {
@@ -22,11 +23,12 @@ pub struct LibraryTrack {
     pub playlists: Vec<PlaylistLabel>,
 }
 fn playlist_rows(c: &Connection) -> Result<Vec<Playlist>> {
-    let mut s = c.prepare("SELECT p.id,p.name,p.revision,count(t.id) FROM playlists p LEFT JOIN playlist_tracks m ON m.playlist_id=p.id LEFT JOIN tracks t ON t.id=m.track_id AND t.enabled>=0 GROUP BY p.id ORDER BY p.id<>'main',p.name_key,p.id")?;
+    let mut s = c.prepare("SELECT p.id,p.name,p.revision,count(t.id),EXISTS(SELECT 1 FROM system_folders f WHERE f.playlist_id=p.id) FROM playlists p LEFT JOIN playlist_tracks m ON m.playlist_id=p.id LEFT JOIN tracks t ON t.id=m.track_id AND t.enabled>=0 GROUP BY p.id ORDER BY p.id<>'main',p.name_key,p.id")?;
     Ok(s.query_map([], |r| {
         let id: String = r.get(0)?;
         Ok(Playlist {
             is_default: id == "main",
+            is_protected: id == "main" || r.get::<_, bool>(4)?,
             id,
             name: r.get(1)?,
             revision: r.get(2)?,
@@ -198,6 +200,7 @@ impl Db {
             revision: 0,
             track_count: 0,
             is_default: false,
+            is_protected: false,
         })
     }
     #[cfg(test)]
@@ -276,7 +279,7 @@ mod tests {
             std::env::temp_dir().join(format!("vachacast-playlists-{}", rand::random::<u64>()));
         let db = Db::open(&root).unwrap();
         let (playlists, total, unassigned) = db.playlists().unwrap();
-        assert_eq!(playlists.len(), 1);
+        assert_eq!(playlists.len(), 2);
         assert_eq!(playlists[0].name, "Основная ротация");
         assert_eq!((total, unassigned), (0, 0));
         let a = track(1);
@@ -346,7 +349,7 @@ mod tests {
         {
             let c = db.connection.lock().unwrap();
             c.execute_batch(
-                "DROP TABLE playlist_tracks; DROP TABLE playlists; PRAGMA user_version=2;",
+                "DROP TABLE system_folders; DELETE FROM jingle_folders; DROP TABLE folder_intros; DROP TABLE intro_reservation; DROP TABLE playlist_tracks; DROP TABLE playlists; PRAGMA user_version=2;",
             )
             .unwrap();
             c.execute("INSERT INTO queue(track_id) VALUES(?1)", [&a.id])

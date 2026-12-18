@@ -67,6 +67,9 @@ pub fn jingle(db: &Db, selected: &Selected) -> Result<bool> {
     let Some(extra) = &selected.extra else {
         return Ok(false);
     };
+    if extra.introduction {
+        return Ok(true);
+    }
     Ok(db.connection.lock().unwrap().query_row(
         "SELECT EXISTS(SELECT 1 FROM jingle_folders WHERE playlist_id=?1)",
         [&extra.playlist],

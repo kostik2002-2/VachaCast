@@ -14,6 +14,7 @@ mod transitions;
 pub use delivery::{DeliveryMode, DeliverySettings, HLS_DELAY_SECONDS};
 pub use settings::RadioSettings;
 pub use transitions::TransitionSettings;
+mod introductions;
 mod playlists;
 mod scheduling;
 use anyhow::{Result, ensure};
@@ -158,6 +159,7 @@ impl Db {
                 track_id TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
                 source_hash TEXT NOT NULL, profile TEXT, retry_at INTEGER NOT NULL DEFAULT 0);
             COMMIT;")?;
+        introductions::migrate(&mut c)?;
         Ok(Self {
             connection: Mutex::new(c),
             root: root.to_path_buf(),
@@ -419,6 +421,7 @@ impl Db {
             [id],
         )?;
         tx.execute("DELETE FROM queue WHERE track_id=?1", [id])?;
+        tx.execute("DELETE FROM intro_reservation WHERE track_id=?1", [id])?;
         tx.commit()?;
         Ok(())
     }
@@ -539,7 +542,7 @@ mod tests {
         db.connection
             .lock()
             .unwrap()
-            .execute_batch("DROP TABLE playlist_tracks; DROP TABLE playlists; DROP TABLE track_sources; PRAGMA user_version=1;")
+            .execute_batch("DROP TABLE system_folders; DELETE FROM jingle_folders; DROP TABLE folder_intros; DROP TABLE intro_reservation; DROP TABLE playlist_tracks; DROP TABLE playlists; DROP TABLE track_sources; PRAGMA user_version=1;")
             .unwrap();
         drop(db);
         let migrated = Db::open(&root).unwrap();

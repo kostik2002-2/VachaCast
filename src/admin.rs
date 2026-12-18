@@ -1,6 +1,7 @@
 //! Owner-only library administration. No changes to the audio transport.
 mod air;
 mod broadcast;
+mod introductions;
 mod library;
 mod library_order;
 mod pages;
@@ -681,6 +682,7 @@ pub fn routes() -> Router<App> {
         .merge(playlists::routes())
         .merge(settings::routes())
         .merge(updates::routes())
+        .merge(introductions::routes())
         .route("/admin", get(page))
         .route("/admin/", get(page))
         .route("/admin/assets/{name}", get(asset))

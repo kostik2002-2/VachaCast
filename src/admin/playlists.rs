@@ -3,7 +3,7 @@ use super::library::{busy, guard, valid_id};
 use super::*;
 
 fn playlist_id(id: &str) -> bool {
-    id == "main" || (id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()))
+    id == "main" || id == "jingles" || (id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 fn problem(e: anyhow::Error) -> Response {
     let text = e.to_string();
@@ -150,7 +150,7 @@ async fn delete_playlist(
     if let Some(r) = guard(&app, &headers, true) {
         return r;
     }
-    if id == "main" {
+    if app.db.folder_protected(&id).unwrap_or(true) {
         return error(
             StatusCode::FORBIDDEN,
             "main_playlist_protected",

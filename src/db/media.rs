@@ -188,7 +188,7 @@ mod tests {
         assert_eq!(
             c.query_row("SELECT count(*) FROM playlists", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            2
+            3
         );
         drop(c);
         std::fs::remove_dir_all(root).unwrap();

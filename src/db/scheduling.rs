@@ -24,6 +24,9 @@ pub struct ExtraSelection {
     pub track: Track,
     pub playlist: String,
     pub scheduled: bool,
+    pub introduction: bool,
+    pub continuation: bool,
+    pub song: Option<Track>,
     bag: Bag,
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -33,6 +36,14 @@ pub(super) struct Bag {
     last: Option<String>,
     #[serde(default)]
     draws: u64,
+}
+fn with_intro(c: &Connection, mut s: ExtraSelection) -> ExtraSelection {
+    if let Ok(Some(t)) = introductions::intro(c, &s.playlist) {
+        s.song = Some(s.track.clone());
+        s.track = t;
+        s.introduction = true;
+    }
+    s
 }
 fn draw(c: &Connection, playlist: &str) -> Result<Option<(Track, Bag)>> {
     let mut statement = c.prepare("SELECT track_id FROM playlist_tracks WHERE playlist_id=?1")?;
@@ -197,6 +208,12 @@ impl Db {
             .filter(|o| o.0 == input.enabled && o.1 == input.every)
             .map(|o| o.5)
             .unwrap_or(counter);
+        if introductions::protected(&tx, id)? {
+            ensure!(
+                name == "Джинглы" && input.jingle != Some(false),
+                "Invalid playlist: protected folder"
+            );
+        }
         if let Some(jingle) = input.jingle {
             super::playlists::set_jingle(&tx, id, jingle)?;
         }
@@ -217,6 +234,17 @@ impl Db {
     // Read-only lookahead. The candidate is revalidated under library_gate at start.
     pub fn preview_extra(&self, at: f64, completed_main: bool) -> Result<Option<ExtraSelection>> {
         let c = self.connection.lock().unwrap();
+        if let Some((track, playlist, scheduled)) = introductions::pending(&c)? {
+            return Ok(Some(ExtraSelection {
+                track,
+                playlist,
+                scheduled,
+                bag: Bag::default(),
+                introduction: false,
+                continuation: true,
+                song: None,
+            }));
+        }
         let at = at + delivery::read(&c)?.delay_seconds() as f64;
         let scheduled:Option<String>=c.query_row("SELECT s.playlist_id FROM playlist_settings s WHERE s.enabled=1 AND s.schedule_status='pending' AND s.schedule_at<=?1 AND EXISTS(SELECT 1 FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE m.playlist_id=s.playlist_id AND t.enabled=1) ORDER BY s.interrupt DESC,s.schedule_at,s.playlist_id LIMIT 1",[at],|r|r.get(0)).optional()?;
         let (id, scheduled) = if let Some(id) = scheduled {
@@ -225,12 +253,17 @@ impl Db {
             (c.query_row("SELECT s.playlist_id FROM playlist_settings s,scheduler_state r WHERE r.id=1 AND s.enabled=1 AND s.every_n IS NOT NULL AND r.main_completed+?1-s.baseline>=s.every_n AND EXISTS(SELECT 1 FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE m.playlist_id=s.playlist_id AND t.enabled=1) ORDER BY s.baseline+s.every_n,s.playlist_id LIMIT 1",[i64::from(completed_main)],|r|r.get(0)).optional()?,false)
         };
         Ok(if let Some(id) = id {
-            draw(&c, &id)?.map(|(track, bag)| ExtraSelection {
-                track,
-                bag,
-                playlist: id,
-                scheduled,
-            })
+            draw(&c, &id)?
+                .map(|(track, bag)| ExtraSelection {
+                    track,
+                    bag,
+                    playlist: id,
+                    scheduled,
+                    introduction: false,
+                    continuation: false,
+                    song: None,
+                })
+                .map(|s| with_intro(&c, s))
         } else {
             None
         })
@@ -238,6 +271,17 @@ impl Db {
     pub fn next_extra(&self, at: f64) -> Result<Option<ExtraSelection>> {
         let mut c = self.connection.lock().unwrap();
         let tx = c.transaction()?;
+        if let Some((track, playlist, scheduled)) = introductions::pending(&tx)? {
+            return Ok(Some(ExtraSelection {
+                track,
+                playlist,
+                scheduled,
+                bag: Bag::default(),
+                introduction: false,
+                continuation: true,
+                song: None,
+            }));
+        }
         let scheduled_at = at + delivery::read(&tx)?.delay_seconds() as f64;
         // Due events on empty playlists are consumed once, rather than playing unexpected future uploads.
         tx.execute("UPDATE playlist_settings SET schedule_status='skipped' WHERE enabled=1 AND schedule_status='pending' AND schedule_at<=?1 AND NOT EXISTS(SELECT 1 FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE m.playlist_id=playlist_settings.playlist_id AND t.enabled=1)",[scheduled_at])?;
@@ -248,12 +292,17 @@ impl Db {
             (tx.query_row("SELECT s.playlist_id FROM playlist_settings s,scheduler_state r WHERE r.id=1 AND s.enabled=1 AND s.every_n IS NOT NULL AND r.main_completed-s.baseline>=s.every_n AND EXISTS(SELECT 1 FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE m.playlist_id=s.playlist_id AND t.enabled=1) ORDER BY s.baseline+s.every_n,s.playlist_id LIMIT 1",[],|r|r.get(0)).optional()?,false)
         };
         let result = if let Some(id) = id {
-            draw(&tx, &id)?.map(|(track, bag)| ExtraSelection {
-                track,
-                bag,
-                playlist: id,
-                scheduled: is_scheduled,
-            })
+            draw(&tx, &id)?
+                .map(|(track, bag)| ExtraSelection {
+                    track,
+                    bag,
+                    playlist: id,
+                    scheduled: is_scheduled,
+                    introduction: false,
+                    continuation: false,
+                    song: None,
+                })
+                .map(|s| with_intro(&tx, s))
         } else {
             None
         };
@@ -263,7 +312,28 @@ impl Db {
     pub fn start_extra(&self, s: &ExtraSelection, at: f64) -> Result<i64> {
         let mut c = self.connection.lock().unwrap();
         let tx = c.transaction()?;
-        ensure!(tx.query_row("SELECT EXISTS(SELECT 1 FROM playlist_settings s JOIN playlist_tracks m ON m.playlist_id=s.playlist_id JOIN tracks t ON t.id=m.track_id WHERE s.playlist_id=?1 AND s.enabled=1 AND m.track_id=?2 AND t.enabled=1)",params![s.playlist,s.track.id],|r|r.get::<_,bool>(0))?,"Playlist changed");
+        if s.continuation {
+            ensure!(
+                tx.execute(
+                    "DELETE FROM intro_reservation WHERE id=1 AND playlist_id=?1 AND track_id=?2",
+                    params![s.playlist, s.track.id]
+                )? == 1,
+                "Playlist changed"
+            );
+            tx.execute(
+                "INSERT INTO plays(track_id,started,status) VALUES(?1,?2,'playing')",
+                params![s.track.id, at],
+            )?;
+            let play = tx.last_insert_rowid();
+            tx.execute(
+                "INSERT INTO play_origins VALUES(?1,?2,'paired')",
+                params![play, s.playlist],
+            )?;
+            tx.commit()?;
+            return Ok(play);
+        }
+        let song = s.song.as_ref().unwrap_or(&s.track);
+        ensure!(tx.query_row("SELECT EXISTS(SELECT 1 FROM playlist_settings s JOIN playlist_tracks m ON m.playlist_id=s.playlist_id JOIN tracks t ON t.id=m.track_id WHERE s.playlist_id=?1 AND s.enabled=1 AND m.track_id=?2 AND t.enabled=1)",params![s.playlist,song.id],|r|r.get::<_,bool>(0))?,"Playlist changed");
         if s.scheduled {
             let scheduled_at = at + delivery::read(&tx)?.delay_seconds() as f64;
             ensure!(tx.execute("UPDATE playlist_settings SET schedule_status='played' WHERE playlist_id=?1 AND schedule_status='pending' AND schedule_at<=?2",params![s.playlist,scheduled_at])?==1,"Playlist changed");
@@ -271,6 +341,16 @@ impl Db {
             tx.execute("UPDATE playlist_settings SET baseline=(SELECT main_completed FROM scheduler_state WHERE id=1) WHERE playlist_id=?1",[&s.playlist])?;
         }
         tx.execute("INSERT INTO shuffle_bags VALUES(?1,?2) ON CONFLICT(playlist_id) DO UPDATE SET state=excluded.state",params![s.playlist,serde_json::to_string(&s.bag)?])?;
+        if s.introduction {
+            ensure!(
+                introductions::intro(&tx, &s.playlist)?.is_some_and(|t| t.id == s.track.id),
+                "Playlist changed"
+            );
+            tx.execute(
+                "INSERT INTO intro_reservation VALUES(1,?1,?2,?3)",
+                params![s.playlist, song.id, s.scheduled],
+            )?;
+        }
         tx.execute(
             "INSERT INTO plays(track_id,started,status) VALUES(?1,?2,'playing')",
             params![s.track.id, at],
@@ -281,7 +361,13 @@ impl Db {
             params![
                 play,
                 s.playlist,
-                if s.scheduled { "scheduled" } else { "interval" }
+                if s.introduction {
+                    "intro"
+                } else if s.scheduled {
+                    "scheduled"
+                } else {
+                    "interval"
+                }
             ],
         )?;
         tx.commit()?;

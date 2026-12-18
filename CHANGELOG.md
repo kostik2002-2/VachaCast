@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 — 2026-12-18
+
+- Protect the permanent Jingles folder and adopt an existing same-named folder without changing its identity or scheduling.
+- Add a separate owner-only upload, preview, replacement and removal of each custom folder's introduction.
+- Keep introductions out of the visible catalog and music history; reserve a single randomly selected song durably behind its introduction.
+- Prevent interruption and crossfade within the intro/song pair; account for introduction duration in forecasts and skip unavailable introductions.
+- Preserve the existing audio processing, runtime ABI 1 and schema 10 with additive tables.
+- See [release notes](docs/RELEASE-0.8.0.md).
+
 ## 0.7.0 — 2026-12-12
 
 - Автоматический фоновый анализ новых и существующих треков, обработка тишины по краям, коррекция частот и трёхполосная компрессия.
