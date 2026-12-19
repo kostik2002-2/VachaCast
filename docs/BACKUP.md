@@ -47,3 +47,9 @@ intent and revision. Restoring a backup restores that intent. Keep the restored
 installation isolated until state and pending schedules have been checked.
 
 Schema6 station identity and the saved PBKDF2 password verifier are also included. An owner-only download is available in Settings and uses Online Backup/integrity_check; it is a metadata/settings database copy, without audio, artwork, private env or the station website. Protect it and review restored access, schedule and pause state before starting a restored instance. See SETTINGS.md.
+
+## Optional trash inventory and offline archival
+
+Run `python3 tools/archive_trash.py /path/to/data --days 30` from the source checkout to count eligible folders and bytes. The age is an example. Nothing is moved by default. Only recognized inactive audio and unreferenced cover records in trash qualify. Files left in library or covers by older versions are outside this operation.
+
+For a reversible move, back up first, stop the engine and add `--offline-archive /path/to/new-archive` on the same filesystem outside data. Preserve ownership. If interrupted, completed folders stay in the archive. Restore by moving those folders back to trash while offline. Moving on one disk does not free space on that disk. The script never purges the archive.

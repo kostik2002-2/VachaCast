@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.7 — 2026-12-19
+
+- Limit forecast reads to the live track, history, queue, introductions and active scheduling pools.
+- Preserve concurrent edits in station and delivery settings.
+- Recover folder intro files and superseded unreferenced intro covers through trash.
+- Update serde_json to 1.0.157 and lint all targets. See [release notes](docs/RELEASE-0.8.7.md).
+
 ## 0.8.6 — 2026-12-19
 
 - Autosave branded sound, smart transitions and manual overlap without a Save button.
