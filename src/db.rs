@@ -153,6 +153,7 @@ impl Db {
         }
         // Additive extension: older schema-10 engines can still open the database.
         c.execute_batch("BEGIN IMMEDIATE;
+            CREATE TABLE IF NOT EXISTS metadata_extension(id INTEGER PRIMARY KEY CHECK(id=1),package BLOB NOT NULL,enabled INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS smart_transitions(id INTEGER PRIMARY KEY CHECK(id=1));
             CREATE TABLE IF NOT EXISTS audio_bypass(id INTEGER PRIMARY KEY CHECK(id=1));
             CREATE TABLE IF NOT EXISTS jingle_folders(playlist_id TEXT PRIMARY KEY REFERENCES playlists(id) ON DELETE CASCADE);

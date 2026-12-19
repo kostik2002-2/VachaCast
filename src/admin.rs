@@ -1,5 +1,6 @@
 //! Owner-only library administration. No changes to the audio transport.
 mod air;
+mod autofill;
 mod broadcast;
 mod introductions;
 mod library;
@@ -666,6 +667,13 @@ async fn upload(State(app): State<App>, request: Request) -> Response {
                 ),
             },
         };
+        if let Some(track) = job.track.clone() {
+            autofill::enqueue(
+                app.clone(),
+                track,
+                source_filename.unwrap_or_else(|| "upload.mp3".into()),
+            );
+        }
         app.admin.set_job(job);
     });
     (
@@ -676,6 +684,7 @@ async fn upload(State(app): State<App>, request: Request) -> Response {
 }
 pub fn routes() -> Router<App> {
     Router::new()
+        .merge(autofill::routes())
         .merge(library::routes())
         .merge(air::routes())
         .merge(broadcast::routes())

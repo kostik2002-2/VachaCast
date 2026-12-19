@@ -82,6 +82,37 @@
     $('transition-seconds').disabled = !transitionLoaded || !processing || smart;
     $('transition-mode').textContent = !processing ? 'Без обработки и наложения. Настройки переходов сохранены.' : smart ? 'Наложение около 0,65 секунды, при тихом затухании — до 3 секунд. На коротких треках сокращается.' : 'Длительность задаётся вручную.';
   }
+  let fillPending=false,fillTimer;
+  async function autofill(action){
+    if(fillPending)return;
+    fillPending=true;
+    const button=$('fill-install'),toggle=$('fill-enabled');
+    clearTimeout(fillTimer);
+    button.disabled=toggle.disabled=true;
+    if(action==='install')button.textContent='Подключаем…';
+    message('fill-status','');
+    try{
+      const options=action?{method:'POST',headers:headers(),body:JSON.stringify(action)}:{};
+      const value=await(await request('/admin/api/autofill',options)).json();
+      button.hidden=value.installed;
+      $('fill-control').hidden=!value.installed;
+      toggle.checked=value.enabled;
+      if(action){
+        message('fill-status',action==='install'?'Автозаполнение подключено.':'Настройки сохранены.');
+        fillTimer=setTimeout(()=>message('fill-status',''),3000);
+      }
+    }catch{
+      if(action==='enable'||action==='disable')toggle.checked=action==='disable';
+      message('fill-status','Не удалось подтвердить состояние. Повторите попытку.',true);
+    }finally{
+      button.textContent='Подключить';
+      button.disabled=toggle.disabled=fillPending=false;
+    }
+  }
+  if(isSettings){
+    $('fill-install').onclick=()=>autofill('install');
+    $('fill-enabled').onchange=e=>autofill(e.target.checked?'enable':'disable');
+  }
   async function transitions(){
     const cycle=transitionChanges;
     try{
@@ -120,7 +151,7 @@
         const value=!fresh && window.VachaCastShell.identity ? {settings:window.VachaCastShell.identity} : await(await request('/admin/api/settings')).json();revision=value.settings.revision;
         $('station-name').value=value.settings.name;$('station-description').value=value.settings.description;
         document.dispatchEvent(new CustomEvent('vachacast-identity',{detail:value.settings}));
-        void storage();void transitions();void playback();streamLinks();void listenerStatistics();
+        void autofill();void storage();void transitions();void playback();streamLinks();void listenerStatistics();
       }else{
         const value=window.VachaCastShell.about || await(await request('/admin/api/about')).json();$('about-version').textContent=value.version+' · экспериментальная версия';
         $('about-author').textContent=value.author;$('about-license').textContent=value.license;
@@ -183,3 +214,4 @@
   document.addEventListener('vachacast-session-restored',event=>{csrf=event.detail.csrf;if(!dirty&&!transitionDirty&&!playbackDirty)void boot(true);});
   void boot();
 })();
+
