@@ -316,7 +316,13 @@ fn snapshot(app: &App) -> Result<Value> {
     let tracks = app.db.snapshot_tracks(&ids)?;
     let at = now();
     let online = !broadcast.paused && live.online && at - live.last_frame < 3.;
-    let current=live.current.as_ref().map(|t|json!({"song":song(t),"played_at":live.started,"duration":t.duration,"elapsed":(at-live.started-pause_delta).clamp(0.,t.duration),"remaining":(live.started+t.duration+pause_delta-at).max(0.),"playlist":"Music"}));
+    let intro = live
+        .current
+        .as_ref()
+        .map(|t| app.db.is_introduction(&t.id))
+        .transpose()?
+        .unwrap_or(false);
+    let current=live.current.as_ref().map(|t|json!({"is_jingle":intro,"song":song(t),"played_at":live.started,"duration":t.duration,"elapsed":(at-live.started-pause_delta).clamp(0.,t.duration),"remaining":(live.started+t.duration+pause_delta-at).max(0.),"playlist":"Music"}));
     let past:Vec<_>=history.iter().filter_map(|(id,started,ended,status)|tracks.iter().find(|t|&t.id==id).map(|t|json!({"song":song(t),"played_at":started,"ended_at":ended,"status":status,"duration":ended-started,"playlist":"Music"}))).collect();
     let mut predicted = live
         .current

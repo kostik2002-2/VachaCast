@@ -1,7 +1,7 @@
 //! Prevent accidental publication of configuration, database and rollback files
 //! placed inside the owner-supplied static site. This is not a filesystem sandbox.
 use crate::*;
-use axum::extract::Request;
+use axum::{extract::Request, http::header};
 use tower::ServiceExt;
 
 fn allowed(path: &str) -> bool {
@@ -77,9 +77,73 @@ fn allowed(path: &str) -> bool {
     }
     true
 }
+
+const CREDIT: &str = r#"<link rel="stylesheet" href="/vachacast-credit.css"><footer id="vachacast-credit"><a href="https://github.com/kostik2002-2/VachaCast" target="_blank" rel="noopener noreferrer">Работает на VachaCast</a></footer>"#;
+const CREDIT_CSS: &str = "#vachacast-credit{position:fixed;left:0;right:0;bottom:max(0px,env(safe-area-inset-bottom));z-index:100;margin:0;padding:0 12px;text-align:center;font:10px/10px system-ui,sans-serif;pointer-events:none}#vachacast-credit a{color:#8c929a;opacity:.55;text-decoration:none;pointer-events:auto}#vachacast-credit a:hover,#vachacast-credit a:focus-visible{opacity:1;text-decoration:underline}@media(max-height:500px){#vachacast-credit{bottom:0;font-size:9px;line-height:8px}}";
+fn with_credit(mut html: String) -> String {
+    if !html.contains("id=\"vachacast-credit\"") {
+        let at = html
+            .to_ascii_lowercase()
+            .rfind("</body>")
+            .unwrap_or(html.len());
+        html.insert_str(at, CREDIT);
+    }
+    html
+}
+
 pub async fn serve(State(app): State<App>, request: Request) -> Response {
     if !allowed(request.uri().path()) {
         return StatusCode::NOT_FOUND.into_response();
+    }
+    let path = request.uri().path();
+    if path == "/vachacast-credit.css" {
+        return (
+            [
+                (header::CONTENT_TYPE, "text/css; charset=utf-8"),
+                (header::CACHE_CONTROL, "no-store"),
+            ],
+            CREDIT_CSS,
+        )
+            .into_response();
+    }
+    if matches!(path, "/" | "/index.html")
+        && matches!(
+            *request.method(),
+            axum::http::Method::GET | axum::http::Method::HEAD
+        )
+    {
+        use tokio::io::AsyncReadExt;
+        if let Ok(file) = tokio::fs::File::open(app.config.site.join("index.html")).await {
+            let mut bytes = Vec::new();
+            if file
+                .take(2 * 1024 * 1024 + 1)
+                .read_to_end(&mut bytes)
+                .await
+                .is_ok()
+                && bytes.len() <= 2 * 1024 * 1024
+                && let Ok(html) = String::from_utf8(bytes)
+            {
+                let html = with_credit(html);
+                let length = html.len();
+                let mut response = if request.method() == axum::http::Method::HEAD {
+                    String::new().into_response()
+                } else {
+                    html.into_response()
+                };
+                response.headers_mut().insert(
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_static("text/html; charset=utf-8"),
+                );
+                response
+                    .headers_mut()
+                    .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+                response.headers_mut().insert(
+                    header::CONTENT_LENGTH,
+                    HeaderValue::from_str(&length.to_string()).unwrap(),
+                );
+                return response;
+            }
+        }
     }
     match ServeDir::new(&app.config.site).oneshot(request).await {
         Ok(response) => response.into_response(),
@@ -89,7 +153,14 @@ pub async fn serve(State(app): State<App>, request: Request) -> Response {
 
 #[cfg(test)]
 mod tests {
-    use super::allowed;
+    use super::{allowed, with_credit};
+    #[test]
+    fn credit_is_inserted_once_before_the_closing_body() {
+        let html = with_credit("<HTML><BODY>Station</BODY></HTML>".into());
+        assert!(html.contains("Работает на VachaCast"));
+        assert!(html.find("vachacast-credit").unwrap() < html.find("</BODY>").unwrap());
+        assert_eq!(with_credit(html.clone()), html);
+    }
     #[test]
     fn private_paths_are_blocked_after_url_decoding() {
         for path in [

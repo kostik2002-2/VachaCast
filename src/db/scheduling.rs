@@ -120,6 +120,123 @@ pub(super) fn migrate(c: &mut Connection) -> Result<()> {
     tx.commit()?;
     Ok(())
 }
+#[derive(Clone)]
+pub(super) struct Candidate {
+    pub id: String,
+    pub scheduled: bool,
+    pub interrupt: bool,
+    pub priority: i64,
+    pub intro: bool,
+    pub jingle: bool,
+    pub duration: f64,
+}
+// A pending folder introduction replaces a leading ordinary-jingle slot.
+// Preview and forecast use this same pure rule; only actual selection consumes skips.
+pub(super) fn prioritize(
+    mut ready: Vec<Candidate>,
+    future_intro: Option<f64>,
+    at: f64,
+) -> (Option<Candidate>, Vec<Candidate>) {
+    ready.sort_by(|a, b| {
+        (!a.scheduled, a.scheduled && !a.interrupt, a.priority, &a.id).cmp(&(
+            !b.scheduled,
+            b.scheduled && !b.interrupt,
+            b.priority,
+            &b.id,
+        ))
+    });
+    let leading = ready.iter().take_while(|r| r.jingle).count();
+    let replace = leading > 0
+        && (ready.get(leading).is_some_and(|r| r.intro)
+            || (leading == ready.len()
+                && future_intro.is_some_and(|t| t > at && t <= at + ready[0].duration)));
+    let skipped = if replace {
+        ready.drain(..leading).collect()
+    } else {
+        Vec::new()
+    };
+    (ready.into_iter().next(), skipped)
+}
+fn choose(
+    c: &Connection,
+    at: f64,
+    completed_main: bool,
+) -> Result<(Option<Candidate>, Vec<Candidate>)> {
+    let delay = delivery::read(c)?.delay_seconds() as f64;
+    let counter: i64 = c.query_row(
+        "SELECT main_completed FROM scheduler_state WHERE id=1",
+        [],
+        |r| r.get(0),
+    )?;
+    let mut q = c.prepare("SELECT s.playlist_id,s.every_n,s.baseline,s.schedule_at,s.interrupt,s.schedule_status,
+        EXISTS(SELECT 1 FROM system_folders f WHERE f.kind='jingles' AND f.playlist_id=s.playlist_id)
+        FROM playlist_settings s WHERE s.enabled=1 AND EXISTS(SELECT 1 FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE m.playlist_id=s.playlist_id AND t.enabled=1)")?;
+    let rows = q.query_map([], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, Option<i64>>(1)?,
+            r.get::<_, i64>(2)?,
+            r.get::<_, Option<i64>>(3)?,
+            r.get::<_, bool>(4)?,
+            r.get::<_, String>(5)?,
+            r.get::<_, bool>(6)?,
+        ))
+    })?;
+    let mut ready = Vec::new();
+    let mut future: Option<f64> = None;
+    for row in rows {
+        let (id, every, baseline, scheduled_at, interrupt, status, jingle) = row?;
+        let intro = introductions::intro(c, &id)?.is_some();
+        let eligible = (status == "pending"
+            && scheduled_at.is_some_and(|t| t as f64 - delay <= at))
+            || every.is_some_and(|n| counter + i64::from(completed_main) - baseline >= n);
+        let duration = if jingle && eligible {
+            draw(c, &id)?.map_or(0., |(t, _)| t.duration)
+        } else {
+            0.
+        };
+        if status == "pending"
+            && let Some(nominal) = scheduled_at
+        {
+            let time = nominal as f64 - delay;
+            if time <= at {
+                ready.push(Candidate {
+                    id: id.clone(),
+                    scheduled: true,
+                    interrupt,
+                    priority: nominal,
+                    intro,
+                    jingle,
+                    duration,
+                });
+            } else if intro {
+                future = Some(future.map_or(time, |old| old.min(time)));
+            }
+        }
+        if every.is_some_and(|n| counter + i64::from(completed_main) - baseline >= n) {
+            ready.push(Candidate {
+                id,
+                scheduled: false,
+                interrupt: false,
+                priority: baseline + every.unwrap(),
+                intro,
+                jingle,
+                duration,
+            });
+        }
+    }
+    Ok(prioritize(ready, future, at))
+}
+fn consume_skips(c: &Connection, skipped: &[Candidate]) -> Result<()> {
+    for s in skipped {
+        if s.scheduled {
+            c.execute("UPDATE playlist_settings SET schedule_status='skipped' WHERE playlist_id=?1 AND schedule_status='pending'", [&s.id])?;
+        } else {
+            c.execute("UPDATE playlist_settings SET baseline=(SELECT main_completed FROM scheduler_state WHERE id=1) WHERE playlist_id=?1", [&s.id])?;
+        }
+    }
+    Ok(())
+}
 impl Db {
     pub fn playlist_settings(&self, id: &str) -> Result<PlaylistSettings> {
         let c = self.connection.lock().unwrap();
@@ -227,8 +344,15 @@ impl Db {
     }
     pub fn interrupt_due(&self, at: f64) -> Result<bool> {
         let c = self.connection.lock().unwrap();
-        let at = at + delivery::read(&c)?.delay_seconds() as f64;
-        Ok(c.query_row("SELECT EXISTS(SELECT 1 FROM playlist_settings s WHERE s.enabled=1 AND s.interrupt=1 AND s.schedule_status='pending' AND s.schedule_at<=?1 AND EXISTS(SELECT 1 FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE m.playlist_id=s.playlist_id AND t.enabled=1))",[at],|r|r.get(0))?)
+        // This runs for every outgoing audio block. Keep the usual path a cheap
+        // indexed existence check; resolve jingle collisions only for due cuts.
+        let nominal = at + delivery::read(&c)?.delay_seconds() as f64;
+        if !c.query_row("SELECT EXISTS(SELECT 1 FROM playlist_settings s WHERE s.enabled=1 AND s.interrupt=1 AND s.schedule_status='pending' AND s.schedule_at<=?1 AND EXISTS(SELECT 1 FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE m.playlist_id=s.playlist_id AND t.enabled=1))", [nominal], |r| r.get::<_, bool>(0))? {
+            return Ok(false);
+        }
+        Ok(choose(&c, at, false)?
+            .0
+            .is_some_and(|s| s.scheduled && s.interrupt))
     }
     // Called with the library gate held, through start_extra: settings/membership cannot change.
     // Read-only lookahead. The candidate is revalidated under library_gate at start.
@@ -245,13 +369,8 @@ impl Db {
                 song: None,
             }));
         }
-        let at = at + delivery::read(&c)?.delay_seconds() as f64;
-        let scheduled:Option<String>=c.query_row("SELECT s.playlist_id FROM playlist_settings s WHERE s.enabled=1 AND s.schedule_status='pending' AND s.schedule_at<=?1 AND EXISTS(SELECT 1 FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE m.playlist_id=s.playlist_id AND t.enabled=1) ORDER BY s.interrupt DESC,s.schedule_at,s.playlist_id LIMIT 1",[at],|r|r.get(0)).optional()?;
-        let (id, scheduled) = if let Some(id) = scheduled {
-            (Some(id), true)
-        } else {
-            (c.query_row("SELECT s.playlist_id FROM playlist_settings s,scheduler_state r WHERE r.id=1 AND s.enabled=1 AND s.every_n IS NOT NULL AND r.main_completed+?1-s.baseline>=s.every_n AND EXISTS(SELECT 1 FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE m.playlist_id=s.playlist_id AND t.enabled=1) ORDER BY s.baseline+s.every_n,s.playlist_id LIMIT 1",[i64::from(completed_main)],|r|r.get(0)).optional()?,false)
-        };
+        let (choice, _) = choose(&c, at, completed_main)?;
+        let (id, scheduled) = choice.map_or((None, false), |s| (Some(s.id), s.scheduled));
         Ok(if let Some(id) = id {
             draw(&c, &id)?
                 .map(|(track, bag)| ExtraSelection {
@@ -285,12 +404,9 @@ impl Db {
         let scheduled_at = at + delivery::read(&tx)?.delay_seconds() as f64;
         // Due events on empty playlists are consumed once, rather than playing unexpected future uploads.
         tx.execute("UPDATE playlist_settings SET schedule_status='skipped' WHERE enabled=1 AND schedule_status='pending' AND schedule_at<=?1 AND NOT EXISTS(SELECT 1 FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE m.playlist_id=playlist_settings.playlist_id AND t.enabled=1)",[scheduled_at])?;
-        let scheduled:Option<String>=tx.query_row("SELECT playlist_id FROM playlist_settings WHERE enabled=1 AND schedule_status='pending' AND schedule_at<=?1 ORDER BY interrupt DESC,schedule_at,playlist_id LIMIT 1",[scheduled_at],|r|r.get(0)).optional()?;
-        let (id, is_scheduled) = if let Some(id) = scheduled {
-            (Some(id), true)
-        } else {
-            (tx.query_row("SELECT s.playlist_id FROM playlist_settings s,scheduler_state r WHERE r.id=1 AND s.enabled=1 AND s.every_n IS NOT NULL AND r.main_completed-s.baseline>=s.every_n AND EXISTS(SELECT 1 FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE m.playlist_id=s.playlist_id AND t.enabled=1) ORDER BY s.baseline+s.every_n,s.playlist_id LIMIT 1",[],|r|r.get(0)).optional()?,false)
-        };
+        let (choice, skipped) = choose(&tx, at, false)?;
+        consume_skips(&tx, &skipped)?;
+        let (id, is_scheduled) = choice.map_or((None, false), |s| (Some(s.id), s.scheduled));
         let result = if let Some(id) = id {
             draw(&tx, &id)?
                 .map(|(track, bag)| ExtraSelection {

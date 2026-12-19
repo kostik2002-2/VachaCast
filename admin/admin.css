@@ -134,6 +134,7 @@ progress { width: 100%; height: .7rem; accent-color: #0d6efd; }
 @media (max-width: 575px) { .admin-header-right { flex-basis: 100%; gap: .5rem 1rem; } }
 
 /* The shared header stays in normal flow and remains visible while scrolling. */
+.admin-project-link{color:inherit;text-decoration:none}.admin-project-link:hover,.admin-project-link:focus-visible{text-decoration:underline}
 :root { --admin-header-height: 72px; }
 html { scroll-padding-top: calc(var(--admin-header-height) + 16px); }
 .admin-header { position: sticky; top: 0; z-index: 1020; border-bottom: 1px solid #e3e6eb; box-shadow: 0 2px 12px #0a122908; }

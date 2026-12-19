@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.5 — 2026-12-19
+
+- Prefer a folder introduction over an adjacent ordinary system-folder jingle, consuming skipped slots durably while keeping previews read-only.
+- Include folder introductions in admin MP3/HLS history and forecast lists while retaining public music-only presentation.
+- Link admin footer branding to GitHub and add a discreet public-site project credit without rewriting site files.
+- See [release notes](docs/RELEASE-0.8.5.md).
+
 ## 0.8.4 — 2026-12-19
 
 - Give smart transitions a bounded 0.65-second baseline and use quiet outgoing tails even when the next track starts strongly.

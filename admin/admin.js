@@ -286,7 +286,7 @@
       $('settings-schedule-enabled').checked = s.schedule_at !== null;
       $('settings-date').value = s.schedule_at === null ? '' : new Date((s.schedule_at + 10800) * 1000).toISOString().slice(0,16);
       $('settings-interrupt').value = String(s.interrupt);
-      $('settings-schedule-state').textContent = s.schedule_status === 'played' ? 'Разовый запуск уже выполнен. Для нового запуска измените дату.' : s.schedule_status === 'skipped' ? 'Запуск пропущен: в плейлисте не было доступных треков.' : s.schedule_status === 'pending' ? (s.enabled ? 'Запуск запланирован.' : 'Запуск сохранён. Включите участие в эфире.') : '';
+      $('settings-schedule-state').textContent = s.schedule_status === 'played' ? 'Разовый запуск уже выполнен. Для нового запуска измените дату.' : s.schedule_status === 'skipped' ? 'Запуск пропущен.' : s.schedule_status === 'pending' ? (s.enabled ? 'Запуск запланирован.' : 'Запуск сохранён. Включите участие в эфире.') : '';
       $('settings-order-hint').hidden = (playlists.find(p => p.id === settingsId)?.track_count ?? 0) <= 1;
       settingsFields(); $('settings-save').disabled = false; $('settings-dialog').showModal(); $('settings-name').focus({preventScroll: true});
     } catch (error) { if (cycle === settingsCycle && filter === settingsId && csrf) alertError(error.message); }

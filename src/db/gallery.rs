@@ -14,10 +14,10 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
         path: r.get(8)?,
     };
     Ok(
-        json!({"play_id":r.get::<_,i64>(0)?,"played_at":r.get::<_,f64>(1)?,"duration":song.duration,"song":song,"playlist":r.get::<_,String>(9)?}),
+        json!({"play_id":r.get::<_,i64>(0)?,"played_at":r.get::<_,f64>(1)?,"duration":song.duration,"song":song,"playlist":r.get::<_,String>(9)?,"is_jingle":r.get::<_,bool>(10)?}),
     )
 }
-const COLUMNS: &str = "SELECT p.id,p.started,t.id,t.artist,t.title,t.album,t.art,t.duration,t.path,COALESCE(pl.name,'Music') FROM plays p JOIN tracks t ON t.id=p.track_id LEFT JOIN play_origins o ON o.play_id=p.id LEFT JOIN playlists pl ON pl.id=o.playlist_id";
+const COLUMNS: &str = "SELECT p.id,p.started,t.id,t.artist,t.title,t.album,t.art,t.duration,t.path,COALESCE(pl.name,'Music'),(coalesce(o.kind,'')='intro' OR EXISTS(SELECT 1 FROM system_folders f WHERE f.kind='jingles' AND f.playlist_id=o.playlist_id)) FROM plays p JOIN tracks t ON t.id=p.track_id LEFT JOIN play_origins o ON o.play_id=p.id LEFT JOIN playlists pl ON pl.id=o.playlist_id";
 fn neighbors(c: &Connection, play: i64, current: &str, past: bool) -> Result<Vec<Value>> {
     let order = if past {
         "p.id<?1 ORDER BY p.id DESC"

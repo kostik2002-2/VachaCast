@@ -41,8 +41,11 @@ mod tests {
         assert_eq!(db.playlists().unwrap().1, 1);
         assert!(db.playlist_library("jingles").unwrap().is_empty());
         let forecast = db.air_snapshot(100., true, None).unwrap();
-        assert_eq!(forecast.upcoming[0].track.id, song.id);
-        assert_eq!(forecast.upcoming[0].started_at, 101.5);
+        assert_eq!(forecast.upcoming[0].track.id, intro.id);
+        assert_eq!(forecast.upcoming[0].reason, "intro");
+        assert_eq!(forecast.upcoming[0].started_at, 100.);
+        assert_eq!(forecast.upcoming[1].track.id, song.id);
+        assert_eq!(forecast.upcoming[1].started_at, 101.5);
         let selected = db.next_extra(100.).unwrap().unwrap();
         assert!(selected.introduction);
         assert_eq!(selected.track.id, intro.id);
@@ -54,7 +57,10 @@ mod tests {
         );
         db.end(play, "completed", 101.5).unwrap();
         let forecast = db.air_snapshot(101.5, true, None).unwrap();
-        assert!(forecast.history.is_empty());
+        assert_eq!(forecast.history[0].track.id, intro.id);
+        assert!(db.history().unwrap().is_empty());
+        let gallery = db.playback_gallery(Some(play), 101.).unwrap().unwrap();
+        assert_eq!(gallery["now_playing"]["is_jingle"], true);
         assert_eq!(forecast.upcoming[0].track.id, song.id);
         assert_eq!(forecast.upcoming[0].started_at, 101.5);
         drop(db);
@@ -77,6 +83,113 @@ mod tests {
         let mut s = db.playlist_settings("jingles").unwrap();
         s.name = "Rename".into();
         assert!(db.save_playlist_settings("jingles", &s, 100).is_err());
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    fn collision_fixture() -> (PathBuf, Db, String, Track, Track) {
+        let root =
+            std::env::temp_dir().join(format!("vachacast-collision-{}", rand::random::<u64>()));
+        let db = Db::open(&root).unwrap();
+        let folder = db.create_playlist("New").unwrap();
+        let song = track(10, 30.);
+        let ordinary = track(11, 3.);
+        let intro = track(12, 1.5);
+        for t in [&song, &ordinary] {
+            db.add(t, &t.id, &track_metadata_hash(t)).unwrap();
+        }
+        db.move_tracks(&folder.id, 0, std::slice::from_ref(&song.id))
+            .unwrap();
+        db.move_tracks("jingles", 0, std::slice::from_ref(&ordinary.id))
+            .unwrap();
+        let mut settings = db.playlist_settings(&folder.id).unwrap();
+        settings.enabled = true;
+        settings.every = Some(2);
+        db.save_playlist_settings(&folder.id, &settings, 90)
+            .unwrap();
+        db.save_introduction(&folder.id, 2, Some(&intro), Some(&intro.id))
+            .unwrap();
+        let mut settings = db.playlist_settings("jingles").unwrap();
+        settings.enabled = true;
+        settings.every = Some(1);
+        db.save_playlist_settings("jingles", &settings, 90).unwrap();
+        db.connection
+            .lock()
+            .unwrap()
+            .execute("UPDATE scheduler_state SET main_completed=2", [])
+            .unwrap();
+        (root, db, folder.id, intro, song)
+    }
+    #[test]
+    fn folder_intro_replaces_adjacent_interval_jingle_durably_and_forecast_is_read_only() {
+        let (root, db, folder, intro, song) = collision_fixture();
+        let before = db.playlist_settings("jingles").unwrap();
+        let preview = db.preview_extra(100., false).unwrap().unwrap();
+        assert_eq!(preview.track.id, intro.id);
+        let forecast = db.air_snapshot(100., true, None).unwrap();
+        assert_eq!(forecast.upcoming[0].track.id, intro.id);
+        assert_eq!(forecast.upcoming[1].track.id, song.id);
+        assert_eq!(
+            db.playlist_settings("jingles").unwrap().revision,
+            before.revision
+        );
+        let first = db.next_extra(100.).unwrap().unwrap();
+        assert_eq!(first.track.id, intro.id);
+        drop(db);
+        let db = Db::open(&root).unwrap();
+        assert_eq!(db.next_extra(100.).unwrap().unwrap().track.id, intro.id);
+        let play = db.start_extra(&first, 100.).unwrap();
+        db.end(play, "completed", 101.5).unwrap();
+        let live = db.air_snapshot(101.5, true, None).unwrap();
+        assert_eq!(live.history[0].reason, "intro");
+        assert_eq!(live.upcoming[0].reason, "paired");
+        let monitor = db.monitor_view(live, Some((play, 0.5))).unwrap();
+        assert_eq!(monitor.current.unwrap().reason, "intro");
+        assert_eq!(monitor.upcoming[0].track.id, song.id);
+        let next = db.next_extra(101.5).unwrap().unwrap();
+        assert_eq!(next.playlist, folder);
+        assert!(next.continuation);
+        let play = db.start_extra(&next, 101.5).unwrap();
+        db.end(play, "completed", 131.5).unwrap();
+        assert!(db.next_extra(132.).unwrap().is_none());
+        assert!(db.history().unwrap().iter().all(|r| r.0 != intro.id));
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn skipped_scheduled_jingle_does_not_interrupt_or_replay() {
+        let (root, db, _, intro, _) = collision_fixture();
+        let mut settings = db.playlist_settings("jingles").unwrap();
+        settings.schedule_at = Some(100);
+        settings.interrupt = true;
+        db.save_playlist_settings("jingles", &settings, 90).unwrap();
+        assert!(!db.interrupt_due(100.).unwrap());
+        assert_eq!(
+            db.preview_extra(100., false).unwrap().unwrap().track.id,
+            intro.id
+        );
+        assert_eq!(
+            db.playlist_settings("jingles").unwrap().schedule_status,
+            "pending"
+        );
+        assert_eq!(db.next_extra(100.).unwrap().unwrap().track.id, intro.id);
+        assert_eq!(
+            db.playlist_settings("jingles").unwrap().schedule_status,
+            "skipped"
+        );
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn upcoming_folder_intro_within_jingle_duration_suppresses_only_the_jingle() {
+        let (root, db, folder, intro, _) = collision_fixture();
+        let mut settings = db.playlist_settings(&folder).unwrap();
+        settings.every = None;
+        settings.schedule_at = Some(102);
+        db.save_playlist_settings(&folder, &settings, 90).unwrap();
+        assert!(db.preview_extra(100., false).unwrap().is_none());
+        assert!(db.next_extra(100.).unwrap().is_none());
+        assert!(db.next_extra(101.).unwrap().is_none());
+        assert_eq!(db.next_extra(102.).unwrap().unwrap().track.id, intro.id);
         drop(db);
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -196,6 +309,13 @@ pub(super) fn intro(c: &Connection, id: &str) -> Result<Option<Track>> {
     Ok(c.query_row("SELECT t.id,t.artist,t.title,t.album,t.art,t.duration,t.path FROM folder_intros i JOIN tracks t ON t.id=i.track_id WHERE i.playlist_id=?1 AND t.enabled=-2",[id],track_row).optional()?)
 }
 impl Db {
+    pub fn is_introduction(&self, id: &str) -> Result<bool> {
+        Ok(self.connection.lock().unwrap().query_row(
+            "SELECT EXISTS(SELECT 1 FROM tracks WHERE id=?1 AND enabled=-2)",
+            [id],
+            |r| r.get(0),
+        )?)
+    }
     pub fn edit_introduction(
         &self,
         id: &str,

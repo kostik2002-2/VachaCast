@@ -1,7 +1,7 @@
 //! Read-only forecast from a single metadata snapshot. No queue/bag/event writes.
 use super::scheduling::{Bag, draw_from};
 use super::*;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 #[derive(Clone, Serialize)]
 pub struct AirPlaylist {
@@ -50,7 +50,8 @@ struct Forecast {
     transition: u8,
     profiles: std::sync::Arc<HashMap<String, crate::audio::Profile>>,
     smart: bool,
-    intros: HashMap<String, f64>,
+    intros: HashMap<String, Track>,
+    jingles: HashSet<String>,
     pending: Option<(Track, String, String)>,
 }
 impl Forecast {
@@ -92,27 +93,64 @@ impl Forecast {
                 self.rules[i].status = "skipped".into();
             }
         }
-        let scheduled = self
-            .rules
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| {
-                r.status == "pending"
-                    && r.at.is_some_and(|t| t as f64 <= at)
-                    && self.available(&r.id)
-            })
-            .min_by_key(|(_, r)| (!r.interrupt, r.at, &r.id))
-            .map(|(i, _)| i);
-        let index = scheduled.or_else(|| {
-            self.rules
-                .iter()
-                .enumerate()
-                .filter(|(_, r)| {
-                    r.every.is_some_and(|n| self.counter - r.baseline >= n) && self.available(&r.id)
-                })
-                .min_by_key(|(_, r)| (r.baseline + r.every.unwrap(), &r.id))
-                .map(|(i, _)| i)
-        })?;
+        let mut ready = Vec::new();
+        let mut future: Option<f64> = None;
+        for r in &self.rules {
+            if !self.available(&r.id) {
+                continue;
+            }
+            let intro = self.intros.contains_key(&r.id);
+            let jingle = self.jingles.contains(&r.id);
+            let duration = if jingle {
+                draw_from(
+                    &r.id,
+                    self.groups.get(&r.id).unwrap(),
+                    self.bags.get(&r.id).cloned().unwrap_or_default(),
+                )
+                .map_or(0., |(t, _)| t.duration)
+            } else {
+                0.
+            };
+            if r.status == "pending"
+                && let Some(time) = r.at
+            {
+                if time as f64 <= at {
+                    ready.push(super::scheduling::Candidate {
+                        id: r.id.clone(),
+                        scheduled: true,
+                        interrupt: r.interrupt,
+                        priority: time,
+                        intro,
+                        jingle,
+                        duration,
+                    });
+                } else if intro {
+                    future = Some(future.map_or(time as f64, |old| old.min(time as f64)));
+                }
+            }
+            if r.every.is_some_and(|n| self.counter - r.baseline >= n) {
+                ready.push(super::scheduling::Candidate {
+                    id: r.id.clone(),
+                    scheduled: false,
+                    interrupt: false,
+                    priority: r.baseline + r.every.unwrap(),
+                    intro,
+                    jingle,
+                    duration,
+                });
+            }
+        }
+        let (choice, skipped) = super::scheduling::prioritize(ready, future, at);
+        for skip in skipped {
+            let rule = self.rules.iter_mut().find(|r| r.id == skip.id).unwrap();
+            if skip.scheduled {
+                rule.status = "skipped".into();
+            } else {
+                rule.baseline = self.counter;
+            }
+        }
+        let choice = choice?;
+        let index = self.rules.iter().position(|r| r.id == choice.id)?;
         let id = self.rules[index].id.clone();
         let (track, bag) = draw_from(
             &id,
@@ -120,14 +158,19 @@ impl Forecast {
             self.bags.remove(&id).unwrap_or_default(),
         )?;
         self.bags.insert(id.clone(), bag);
-        let reason = if scheduled.is_some() {
+        let reason = if choice.scheduled {
             self.rules[index].status = "played".into();
             "scheduled"
         } else {
             self.rules[index].baseline = self.counter;
             "interval"
         };
-        Some((track, id, reason.into()))
+        if let Some(intro) = self.intros.get(&id) {
+            self.pending = Some((track, id.clone(), "paired".into()));
+            Some((intro.clone(), id, "intro".into()))
+        } else {
+            Some((track, id, reason.into()))
+        }
     }
     fn natural_end(&self, at: f64, track: &Track, reason: &str) -> f64 {
         let full = at + track.duration;
@@ -171,7 +214,6 @@ impl Forecast {
     fn upcoming(&mut self, mut at: f64) -> Vec<AirEntry> {
         let mut entries = Vec::new();
         while entries.len() < 10 {
-            let paired = self.pending.is_some();
             let next = self.extra(at).or_else(|| {
                 self.queue
                     .pop_front()
@@ -193,9 +235,6 @@ impl Forecast {
                     break;
                 }
             };
-            if !paired {
-                at += self.intros.get(&id).copied().unwrap_or(0.);
-            }
             let natural_end = self.natural_end(at, &track, &reason);
             let interruption = self.interrupt_at(
                 at,
@@ -322,14 +361,24 @@ impl Db {
                 .collect()
         };
         let intros = {
-            let mut q=c.prepare("SELECT i.playlist_id,t.duration FROM folder_intros i JOIN tracks t ON t.id=i.track_id WHERE t.enabled=-2")?;
-            q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?)))?
+            let mut q = c.prepare("SELECT i.playlist_id,i.track_id FROM folder_intros i JOIN tracks t ON t.id=i.track_id WHERE t.enabled=-2")?;
+            q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+                .filter_map(|row| match row {
+                    Ok((id, track)) => tracks.get(&track).cloned().map(|t| Ok((id, t))),
+                    Err(e) => Some(Err(e)),
+                })
                 .collect::<rusqlite::Result<HashMap<_, _>>>()?
+        };
+        let jingles = {
+            let mut q = c.prepare("SELECT playlist_id FROM system_folders WHERE kind='jingles'")?;
+            q.query_map([], |r| r.get::<_, String>(0))?
+                .collect::<rusqlite::Result<HashSet<_>>>()?
         };
         let pending =
             introductions::pending(&c)?.map(|(track, id, _)| (track, id, "paired".into()));
         let mut model = Forecast {
             intros,
+            jingles,
             pending,
             labels,
             groups,
@@ -353,7 +402,7 @@ impl Db {
         };
         let mut history = Vec::new();
         {
-            let mut s=c.prepare("SELECT p.id,p.track_id,p.started,p.ended,p.status,coalesce(o.playlist_id,'main'),coalesce(o.kind,'main') FROM plays p LEFT JOIN play_origins o ON o.play_id=p.id WHERE p.ended IS NOT NULL AND coalesce(o.kind,'main')<>'intro' ORDER BY p.id DESC LIMIT 10")?;
+            let mut s=c.prepare("SELECT p.id,p.track_id,p.started,p.ended,p.status,coalesce(o.playlist_id,'main'),coalesce(o.kind,'main') FROM plays p LEFT JOIN play_origins o ON o.play_id=p.id WHERE p.ended IS NOT NULL ORDER BY p.id DESC LIMIT 10")?;
             for r in s.query_map([], |r| {
                 Ok((
                     r.get::<_, i64>(0)?,

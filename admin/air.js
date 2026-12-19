@@ -4,7 +4,7 @@
   let resumeAudio = false, csrf = '', timer, pending, snapshot, receivedAt = 0, sequence = 0, authenticated = false;
   const time = new Intl.DateTimeFormat('ru-RU', {timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',second:'2-digit'});
   const day = new Intl.DateTimeFormat('ru-RU', {timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric'});
-  const reason = entry => entry.playlist.name + (entry.reason === 'scheduled' ? ' · По расписанию' : entry.reason === 'interval' ? ' · По интервалу' : '');
+  const reason = entry => entry.playlist.name + (entry.reason === 'intro' ? ' · Джингл перед треком' : entry.reason === 'paired' ? ' · После джингла' : entry.reason === 'scheduled' ? ' · По расписанию' : entry.reason === 'interval' ? ' · По интервалу' : '');
   const cover = track => /^\/covers\/[a-f0-9]{64}\.webp$/.test(track.art) ? track.art : '/covers/fallback.svg';
   const duration = value => { const s = Math.max(0, Math.ceil(value)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2,'0'); };
   function loginView() {

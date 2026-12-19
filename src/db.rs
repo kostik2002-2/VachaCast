@@ -435,7 +435,7 @@ impl Db {
     }
     pub fn history(&self) -> Result<Vec<(String, f64, f64, String)>> {
         let c = self.connection.lock().unwrap();
-        let mut s=c.prepare("SELECT track_id,started,ended,status FROM plays WHERE ended IS NOT NULL ORDER BY id DESC LIMIT 10")?;
+        let mut s=c.prepare("SELECT p.track_id,p.started,p.ended,p.status FROM plays p LEFT JOIN play_origins o ON o.play_id=p.id WHERE p.ended IS NOT NULL AND coalesce(o.kind,'')<>'intro' ORDER BY p.id DESC LIMIT 10")?;
         Ok(
             s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
                 .collect::<rusqlite::Result<_>>()?,
