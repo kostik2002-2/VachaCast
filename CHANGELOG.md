@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.9
+
+- Refresh library metadata and cover art when background autofill completes. See [release notes](docs/RELEASE-0.8.9.md).
+
 ## 0.8.8
 
 - Optional track autofill for new admin uploads with persistent installation and switch. See [release notes](docs/RELEASE-0.8.8.md).
@@ -195,4 +199,3 @@
   Packed Audio HLS, compatibility API and private site test controls.
 - Acceptance is documented in private stage reports; untested devices and
   production reliability are not implied by this version.
-
