@@ -156,10 +156,11 @@ impl Forecast {
             && !self.intros.contains_key(&id)
         {
             let overlap = if self.smart {
-                self.profiles
-                    .get(&track.id)
-                    .zip(self.profiles.get(&incoming.id))
-                    .map_or(0., |(a, b)| a.overlap(*b))
+                crate::audio::smart_overlap(
+                    self.profiles.get(&track.id).copied(),
+                    track.duration,
+                    incoming.duration,
+                )
             } else {
                 f64::from(self.transition)
             };
@@ -550,6 +551,27 @@ mod tests {
         assert_eq!(model.upcoming[0].started_at, 112.);
         assert_eq!(model.upcoming[0].reason, "scheduled");
         db.end(play, "completed", 112.).unwrap();
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn smart_forecast_has_overlap_without_measurements() {
+        let (root, db, _, _, _) = lab();
+        let (track, _) = start(&db);
+        let mut settings = db.transition_settings().unwrap();
+        settings.smart = true;
+        db.save_transition_settings(settings).unwrap();
+        let snapshot = db
+            .air_snapshot(101., true, Some((track.clone(), 100.)))
+            .unwrap();
+        assert_eq!(
+            snapshot.current.unwrap().expected_end,
+            Some(100. + track.duration - 0.65)
+        );
+        assert_eq!(
+            snapshot.upcoming[0].started_at,
+            100. + track.duration - 0.65
+        );
         drop(db);
         std::fs::remove_dir_all(root).unwrap();
     }

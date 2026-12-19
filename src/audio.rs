@@ -20,18 +20,19 @@ pub struct Profile {
     high: f64,
 }
 impl Profile {
-    pub fn overlap(self, incoming: Self) -> f64 {
-        // Only overlap two quiet edges. A strong attack or an uncertain edge gets a clean cut.
-        self.tail
-            .min(incoming.head)
-            .min(self.duration / 2.)
-            .min(incoming.duration / 2.)
-            .min(3.)
-    }
     fn gain(self) -> f64 {
         let makeup = (-7.4 - self.loudness).clamp(-8., 12.);
         makeup + (makeup * 0.18).clamp(0., 1.4)
     }
+}
+/// Start ordinary songs slightly early, and cover a measured quiet outgoing tail.
+/// Incoming attacks do not veto overlap: the smart mixer preserves their level.
+pub fn smart_overlap(profile: Option<Profile>, outgoing: f64, incoming: f64) -> f64 {
+    profile
+        .map_or(0.65, |p| p.tail.max(0.65))
+        .min(outgoing / 2.)
+        .min(incoming / 2.)
+        .clamp(0., 3.)
 }
 pub fn filters(profile: Option<Profile>, jingle: bool) -> String {
     let mut gain = 3.;
@@ -289,10 +290,16 @@ mod tests {
         m.levels = vec![-30.; 100];
         let p = m.finish(10.).unwrap();
         assert!((p.duration - 7.2).abs() < 0.001);
-        assert_eq!(p.overlap(p), 3.);
+        assert_eq!(smart_overlap(Some(p), p.duration, p.duration), 3.);
         assert!(Meter::default().finish(1.).is_err());
     }
 
+    #[test]
+    fn smart_overlap_has_a_bounded_fallback_without_measurements() {
+        assert_eq!(smart_overlap(None, 200., 180.), 0.65);
+        assert_eq!(smart_overlap(None, 0.4, 200.), 0.2);
+        assert_eq!(smart_overlap(None, 200., 0.2), 0.1);
+    }
     #[test]
     fn protects_attacks_and_preserves_internal_breaks() {
         let mut m = Meter::default();
@@ -310,9 +317,9 @@ mod tests {
         assert_eq!(p.start, 0.92);
         assert_eq!(p.end, 10.);
         p.tail = 2.;
-        assert_eq!(p.overlap(p), 0.);
+        assert_eq!(smart_overlap(Some(p), p.duration, p.duration), 2.);
         p.head = 1.;
-        assert_eq!(p.overlap(p), 1.);
+        assert_eq!(smart_overlap(Some(p), p.duration, p.duration), 2.);
         assert_ne!(filters(Some(p), true), filters(Some(p), false));
     }
 }

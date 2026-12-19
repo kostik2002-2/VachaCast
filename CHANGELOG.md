@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.4 — 2026-12-19
+
+- Give smart transitions a bounded 0.65-second baseline and use quiet outgoing tails even when the next track starts strongly.
+- Bring incoming smart-transition audio to full level over 10 ms, preserving manual fade behavior.
+- Use the same smart-overlap rule for playback and forecasts; retain bypass and protected boundaries.
+- See [release notes](docs/RELEASE-0.8.4.md).
+
 ## 0.8.3 — 2026-12-19
 
 - Add an enabled-by-default «Фирменный звук» switch to broadcast/transition settings.

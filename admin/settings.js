@@ -33,7 +33,7 @@
     const processing = $('sound-processing').checked, smart = $('transition-smart').checked;
     $('transition-smart').disabled = !processing;
     $('transition-seconds').disabled = !processing || smart;
-    $('transition-mode').textContent = !processing ? 'Без обработки и наложения. Настройки переходов сохранены.' : smart ? 'Автоматическое наложение до 3 секунд.' : 'Длительность задаётся вручную.';
+    $('transition-mode').textContent = !processing ? 'Без обработки и наложения. Настройки переходов сохранены.' : smart ? 'Наложение около 0,65 секунды, при тихом затухании — до 3 секунд. На коротких треках сокращается.' : 'Длительность задаётся вручную.';
   }
   async function transitions(){
     try{const value=await(await request('/admin/api/transitions')).json();transitionRevision=value.settings.revision;

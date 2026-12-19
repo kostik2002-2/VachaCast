@@ -142,7 +142,7 @@ impl Drop for MixDirectory {
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
-async fn crossfade(tail: &[u8], head: &[u8]) -> Result<Vec<u8>> {
+async fn crossfade(tail: &[u8], head: &[u8], smart: bool) -> Result<Vec<u8>> {
     ensure!(
         !tail.is_empty()
             && tail.len() == head.len()
@@ -177,12 +177,16 @@ async fn crossfade(tail: &[u8], head: &[u8]) -> Result<Vec<u8>> {
             ])
             .arg(path);
     }
-    // Explicit FFmpeg fades and amix avoid acrossfade's bounded-input EOF
-    // edge case in FFmpeg 6.1. Complementary linear ramps sum to unity;
-    // disable amix normalization so the overlap has no extra attenuation.
+    // Keep the manual complementary fades. In smart mode a 10 ms click ramp
+    // lets the incoming attack/words reach full level without a multi-second fade.
     let samples = tail.len() / SAMPLE;
+    let incoming_fade = if smart {
+        samples.min(RATE / 100)
+    } else {
+        samples
+    };
     let filter = format!(
-        "[0:a]afade=t=out:ss=0:ns={samples}:curve=tri[a];[1:a]afade=t=in:ss=0:ns={samples}:curve=tri[b];[a][b]amix=inputs=2:normalize=0:duration=longest:dropout_transition=0"
+        "[0:a]afade=t=out:ss=0:ns={samples}:curve=tri[a];[1:a]afade=t=in:ss=0:ns={incoming_fade}:curve=tri[b];[a][b]amix=inputs=2:normalize=0:duration=longest:dropout_transition=0"
     );
     let output = tokio::time::timeout(
         Duration::from_secs(10),
@@ -404,10 +408,13 @@ impl Producer {
                     continue;
                 };
                 let requested = if settings.smart {
-                    let seconds = decoder
-                        .profile
-                        .zip(incoming.profile)
-                        .map_or(0., |(a, b)| a.overlap(b));
+                    let seconds = audio::smart_overlap(
+                        decoder.profile,
+                        current.track.duration,
+                        incoming
+                            .profile
+                            .map_or(preview.track.duration, |p| p.duration),
+                    );
                     requested.min((seconds * RATE as f64) as usize)
                 } else {
                     requested
@@ -456,7 +463,7 @@ impl Producer {
                 drop(gate);
                 incoming.prepend(&probe[overlap * SAMPLE..]);
                 let mixed = if overlap > 0 {
-                    crossfade(&tail, &probe[..overlap * SAMPLE]).await?
+                    crossfade(&tail, &probe[..overlap * SAMPLE], settings.smart).await?
                 } else {
                     Vec::new()
                 };
