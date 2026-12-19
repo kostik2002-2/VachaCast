@@ -158,6 +158,16 @@ pub fn import_with_metadata(
     retain_failed: bool,
     source_filename: Option<&str>,
 ) -> Result<Track> {
+    import_with_probe(db, input, metadata, retain_failed, source_filename, |_| {})
+}
+pub fn import_with_probe(
+    db: &Db,
+    input: &Path,
+    metadata: &Metadata,
+    retain_failed: bool,
+    source_filename: Option<&str>,
+    on_probe: impl FnOnce(&Track),
+) -> Result<Track> {
     metadata.validate()?;
     let source_filename = source_filename.map(normalize_filename).transpose()?;
     ensure!(
@@ -176,7 +186,14 @@ pub fn import_with_metadata(
     fs::create_dir(&job)?;
     let original = job.join("original");
     fs::copy(input, &original)?;
-    let result = do_import(db, &original, &job, metadata, source_filename.as_deref());
+    let result = do_import(
+        db,
+        &original,
+        &job,
+        metadata,
+        source_filename.as_deref(),
+        on_probe,
+    );
     match &result {
         Ok(_) => {
             fs::remove_dir_all(&job)?;
@@ -198,6 +215,7 @@ fn do_import(
     job: &Path,
     metadata: &Metadata,
     source_filename: Option<&str>,
+    on_probe: impl FnOnce(&Track),
 ) -> Result<Track> {
     let info = probe(original)?;
     let streams = info["streams"].as_array().context("No streams")?;
@@ -220,6 +238,63 @@ fn do_import(
         duration.is_finite() && (0.1..=3600.).contains(&duration),
         "Duration outside 0.1..3600 seconds"
     );
+    // Each upload owns its files, including byte-identical copies.
+    let id = format!("{:x}", Sha256::digest(rand::random::<[u8; 32]>()));
+    let tag = |key: &str| {
+        [&stream["tags"], &info["format"]["tags"]]
+            .into_iter()
+            .find_map(|tags| {
+                tags.as_object()
+                    .and_then(|m| m.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)))
+                    .and_then(|(_, v)| v.as_str())
+                    .filter(|s| !s.trim().is_empty())
+            })
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
+    let field = |override_value: &Option<String>, key: &str| {
+        let value = override_value
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| tag(key));
+        if value.is_empty() {
+            "Без названия".to_string()
+        } else {
+            value
+        }
+    };
+    let artist = field(&metadata.artist, "artist");
+    let title = field(&metadata.title, "title");
+    let album = field(&metadata.album, "album");
+    Metadata {
+        artist: Some(artist.clone()),
+        title: Some(title.clone()),
+        album: Some(album.clone()),
+    }
+    .validate()?;
+    let picture_index = streams
+        .iter()
+        .position(|s| s["codec_type"] == "video" && s["disposition"]["attached_pic"] == 1);
+    let art = if picture_index.is_some() {
+        format!("/covers/{id}.webp")
+    } else {
+        "/covers/fallback.svg".to_owned()
+    };
+    let path = format!("library/{id}.mp3");
+    let mut t = Track {
+        id,
+        artist,
+        title,
+        album,
+        art,
+        duration,
+        path,
+    };
+    on_probe(&t);
+    let id = &t.id;
     let src = original.to_str().context("UTF-8 path")?;
     run(
         "ffmpeg",
@@ -304,53 +379,11 @@ fn do_import(
         hasher.update(&data[frame.clone()]);
     }
     let audio_hash = format!("{:x}", hasher.finalize());
-    // Each upload owns its files, including byte-identical copies.
-    let id = format!("{:x}", Sha256::digest(rand::random::<[u8; 32]>()));
-    let tag = |key: &str| {
-        [&stream["tags"], &info["format"]["tags"]]
-            .into_iter()
-            .find_map(|tags| {
-                tags.as_object()
-                    .and_then(|m| m.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)))
-                    .and_then(|(_, v)| v.as_str())
-                    .filter(|s| !s.trim().is_empty())
-            })
-            .unwrap_or("")
-            .trim()
-            .to_string()
-    };
-    let field = |override_value: &Option<String>, key: &str| {
-        let value = override_value
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned)
-            .unwrap_or_else(|| tag(key));
-        if value.is_empty() {
-            "Без названия".to_string()
-        } else {
-            value
-        }
-    };
-    let artist = field(&metadata.artist, "artist");
-    let title = field(&metadata.title, "title");
-    let album = field(&metadata.album, "album");
-    Metadata {
-        artist: Some(artist.clone()),
-        title: Some(title.clone()),
-        album: Some(album.clone()),
-    }
-    .validate()?;
     fs::create_dir_all(db.root.join("library"))?;
     fs::create_dir_all(db.root.join("covers"))?;
     let target = db.root.join("library").join(format!("{id}.mp3"));
     ensure!(!target.exists(), "Track ID already exists");
-    let mut art = "/covers/fallback.svg".to_string();
-    if let Some((index, _)) = streams
-        .iter()
-        .enumerate()
-        .find(|(_, s)| s["codec_type"] == "video" && s["disposition"]["attached_pic"] == 1)
-    {
+    if let Some(index) = picture_index {
         let picture = &streams[index];
         let width = picture["width"].as_u64().unwrap_or(0);
         let height = picture["height"].as_u64().unwrap_or(0);
@@ -390,18 +423,8 @@ fn do_import(
             "Cover exceeds limit"
         );
         fs::rename(temporary, db.root.join("covers").join(format!("{id}.webp")))?;
-        art = format!("/covers/{id}.webp");
     }
-    let path = format!("library/{id}.mp3");
-    let t = Track {
-        id,
-        artist,
-        title,
-        album,
-        art,
-        duration: parsed.duration(),
-        path,
-    };
+    t.duration = parsed.duration();
     // File is durable before committing its DB reference; a crash can leave an
     // unreferenced file, never a committed reference to an incomplete MP3.
     fs::File::open(&ready)?.sync_all()?;

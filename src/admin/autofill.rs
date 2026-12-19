@@ -216,65 +216,119 @@ impl Drop for Pending {
     }
 }
 
-pub(super) fn enqueue(app: App, mut track: Track, name: String) {
-    let Ok(Some((rules, true))) = installed(&app) else {
-        return;
+struct Match {
+    metadata: Track,
+    image: Option<PathBuf>,
+    _staging: Staging,
+}
+
+pub(super) struct Search {
+    result: tokio::sync::oneshot::Receiver<Match>,
+    _pending: Pending,
+}
+
+pub(super) fn start(app: &App, track: &Track, name: &str) -> Option<Search> {
+    let (rules, true) = installed(app).ok()?? else {
+        return None;
     };
     if track.art != "/covers/fallback.svg"
         && [&track.artist, &track.title, &track.album]
             .iter()
             .all(|v| !missing(v))
     {
-        return;
+        return None;
     }
+    rules.terms(track, name)?;
+    let (sender, result) = tokio::sync::oneshot::channel();
+    let mut track = track.clone();
+    let name = name.to_owned();
+    let app = app.clone();
     PENDING.fetch_add(1, std::sync::atomic::Ordering::Release);
-    let pending = Pending;
     tokio::spawn(async move {
-        let _pending = pending;
         let Ok(_worker) = WORKERS.acquire().await else {
             return;
         };
-        if !matches!(installed(&app), Ok(Some((_, true)))) {
+        if sender.is_closed() || !matches!(installed(&app), Ok(Some((_, true)))) {
             return;
         }
-        let expected = library::revision(&track);
         let folder = app.config.root.join("admin-cover").join(token());
-        let staging = Staging(folder.clone());
-        let Ok(Ok((updated, image))) = tokio::task::spawn_blocking(move || -> Result<_> {
+        let work = tokio::task::spawn_blocking(move || -> Result<Match> {
+            let staging = Staging(folder.clone());
             let bytes = rules.lookup(&mut track, &name)?;
             let image = bytes
                 .filter(|_| track.art == "/covers/fallback.svg")
                 .and_then(|u| cover(&folder, &u).ok());
-            Ok((track, image))
+            Ok(Match {
+                metadata: track,
+                image,
+                _staging: staging,
+            })
         })
-        .await
-        else {
-            return;
-        };
-        let _staging = staging;
-        let _lock = app.library_gate.lock().await;
-        if !matches!(installed(&app), Ok(Some((_, true))))
-            || !matches!(app.db.catalog_track(&updated.id),Ok(Some(ref current)) if library::revision(current)==expected)
+        .await;
+        if let Ok(Ok(found)) = work {
+            let _ = sender.send(found);
+        }
+    });
+    Some(Search {
+        result,
+        _pending: Pending,
+    })
+}
+
+impl Search {
+    // Called on the blocking import worker only after the audio has committed.
+    pub(super) fn finish(mut self, app: &App, track: &mut Track) {
+        use tokio::sync::oneshot::error::TryRecvError;
+        match self.result.try_recv() {
+            Ok(found) => {
+                let _guard = app.library_gate.blocking_lock();
+                found.apply(app, track);
+            }
+            Err(TryRecvError::Empty) => {
+                let app = app.clone();
+                let mut track = track.clone();
+                tokio::spawn(async move {
+                    let _pending = self._pending;
+                    if let Ok(found) = self.result.await {
+                        let _guard = app.library_gate.lock().await;
+                        found.apply(&app, &mut track);
+                    }
+                });
+            }
+            Err(TryRecvError::Closed) => {}
+        }
+    }
+}
+
+impl Match {
+    fn apply(self, app: &App, track: &mut Track) {
+        let expected = library::revision(track);
+        if !matches!(installed(app), Ok(Some((_, true))))
+            || !matches!(app.db.catalog_track(&track.id),Ok(Some(ref current)) if library::revision(current)==expected)
         {
             return;
         }
-        let save = || -> Result<()> {
-            let mut t = updated;
-            if let Some(path) = image {
+        let mut updated = self.metadata;
+        updated.duration = track.duration;
+        if let Some(path) = self.image {
+            let save = || -> Result<String> {
                 let hash = format!("{:x}", Sha256::digest(fs::read(&path)?));
                 let dest = app.config.root.join("covers").join(format!("{hash}.webp"));
                 if !dest.exists() {
                     fs::rename(path, dest)?
                 }
-                t.art = format!("/covers/{hash}.webp");
+                Ok(format!("/covers/{hash}.webp"))
+            };
+            if let Ok(art) = save() {
+                updated.art = art
             }
-            if library::revision(&t) != expected {
-                app.db.edit_track(&t)?
-            }
-            Ok(())
-        };
-        if save().is_err() {
-            tracing::warn!(event = "autofill_save_failed")
         }
-    });
+        if library::revision(&updated) != expected {
+            if app.db.edit_track(&updated).is_ok() {
+                *track = updated
+            } else {
+                tracing::warn!(event = "autofill_save_failed")
+            }
+        }
+    }
 }

@@ -634,16 +634,24 @@ async fn upload(State(app): State<App>, request: Request) -> Response {
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
         let _staging = staging;
+        let mut lookup = None;
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            import::import_with_metadata(
+            import::import_with_probe(
                 &app.db,
                 &input,
                 &metadata,
                 false,
                 source_filename.as_deref(),
+                |track| {
+                    lookup = autofill::start(
+                        &app,
+                        track,
+                        source_filename.as_deref().unwrap_or("upload.mp3"),
+                    )
+                },
             )
         }));
-        let job = match result {
+        let mut job = match result {
             Ok(Ok(track)) => Job {
                 id: job_id,
                 status: "completed",
@@ -668,12 +676,8 @@ async fn upload(State(app): State<App>, request: Request) -> Response {
                 ),
             },
         };
-        if let Some(track) = job.track.clone() {
-            autofill::enqueue(
-                app.clone(),
-                track,
-                source_filename.unwrap_or_else(|| "upload.mp3".into()),
-            );
+        if let (Some(search), Some(track)) = (lookup, job.track.as_mut()) {
+            search.finish(&app, track);
         }
         app.admin.set_job(job);
     });
