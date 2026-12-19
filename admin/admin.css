@@ -110,7 +110,22 @@ progress { width: 100%; height: .7rem; accent-color: #0d6efd; }
 
 #playlist-name { min-width: 0; }
 
-.settings-dialog { width: min(520px, calc(100vw - 2rem)); }
+.settings-dialog {
+  width: min(520px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+}
+.settings-dialog .modal-content {
+  max-height: calc(100vh - 2rem - 2px);
+  max-height: calc(100dvh - 2rem - 2px);
+}
+.settings-dialog .modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 .25rem .75rem 0;
+  scrollbar-width: thin;
+}
 .settings-dialog .settings-number { width: 5.5rem; flex-shrink: 0; }
 .settings-dialog .settings-section { padding: .75rem; background: #f7f8fa; border: 1px solid #e3e6eb; border-radius: .5rem; }
 .settings-dialog input[type="datetime-local"] { min-width: 0; max-width: 100%; }
