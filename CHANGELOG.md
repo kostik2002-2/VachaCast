@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.6 — 2026-12-19
+
+- Autosave branded sound, smart transitions and manual overlap without a Save button.
+- Show a visible three-second confirmation only after confirmed persistence; serialize rapid changes and preserve other-tab revisions.
+- Restore verified state after rejected requests and confirm lost acknowledgments through a read.
+- See [release notes](docs/RELEASE-0.8.6.md).
+
 ## 0.8.5 — 2026-12-19
 
 - Prefer a folder introduction over an adjacent ordinary system-folder jingle, consuming skipped slots durably while keeping previews read-only.

@@ -3,11 +3,57 @@
   const $=id=>document.getElementById(id), isSettings=document.body.dataset.page==='settings';
   let csrf='',revision=0,dirty=false,changing=false,transitionRevision=0,transitionDirty=false,playbackRevision=0,playbackDirty=false;
   function message(id,text,error=false){const el=$(id);el.textContent=text;el.classList.toggle('text-danger',error);el.classList.toggle('text-success',!error);}
+  let transitionLoaded=false,transitionSaving=false,transitionChanges=0,transitionSaved=null,transitionNoticeTimer;
+  function transitionValue(){return {processing:$('sound-processing').checked,smart:$('transition-smart').checked,seconds:Number($('transition-seconds').value)};}
+  const sameTransition=(a,b)=>a&&b&&a.processing===b.processing&&a.smart===b.smart&&a.seconds===b.seconds;
+  function transitionNotice(text,error=false,expire=false){
+    clearTimeout(transitionNoticeTimer);message('transition-status',text,error);
+    if(expire)transitionNoticeTimer=setTimeout(()=>message('transition-status',''),3000);
+  }
+  function applyTransition(settings){
+    transitionRevision=settings.revision;transitionSaved={processing:settings.processing,smart:settings.smart,seconds:settings.seconds};
+    $('sound-processing').checked=settings.processing;$('transition-smart').checked=settings.smart;$('transition-seconds').value=String(settings.seconds);
+    transitionLoaded=true;showTransition();
+  }
+  async function transitionRequest(options={}){
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+    try{return await(await request('/admin/api/transitions',{...options,signal:controller.signal})).json();}
+    finally{clearTimeout(timeout);}
+  }
+  async function saveTransitions(){
+    if(!transitionLoaded||transitionSaving)return;
+    const sent=transitionValue(),cycle=transitionChanges;
+    if(sameTransition(sent,transitionSaved)){transitionDirty=false;transitionNotice('Настройки сохранены',false,true);return;}
+    transitionSaving=true;$('transitions-form').setAttribute('aria-busy','true');transitionNotice('Сохраняем…');
+    let success=false;
+    try{
+      const value=await transitionRequest({method:'POST',headers:headers(),body:JSON.stringify({...sent,revision:transitionRevision})});
+      transitionRevision=value.settings.revision;transitionSaved={processing:value.settings.processing,smart:value.settings.smart,seconds:value.settings.seconds};
+      transitionDirty=!sameTransition(transitionValue(),transitionSaved);
+      if(cycle===transitionChanges||!transitionDirty){applyTransition(value.settings);transitionDirty=false;transitionNotice('Настройки сохранены',false,true);}
+      success=true;
+    }catch(error){
+      // A rejected revision is never retried over another tab's changes. Confirm
+      // the actual server state before presenting the controls as saved.
+      transitionChanges++;
+      try{
+        const value=await transitionRequest(),wanted=transitionValue();applyTransition(value.settings);transitionDirty=false;
+        if(error.status!==409&&sameTransition(wanted,transitionSaved))transitionNotice('Настройки сохранены',false,true);
+        else transitionNotice(error.status===409?'Настройки изменены в другой вкладке. Показаны актуальные значения.':'Не удалось сохранить изменение. Показаны настройки сервера.',true);
+      }catch{
+        transitionLoaded=false;transitionDirty=true;showTransition();
+        transitionNotice('Не удалось подтвердить сохранение. Проверьте соединение и обновите страницу.',true);
+      }
+    }finally{
+      transitionSaving=false;$('transitions-form').removeAttribute('aria-busy');
+      if(success&&transitionDirty)void saveTransitions();
+    }
+  }
   function relogin(){location.replace(window.VachaCastShell.loginUrl());}
   async function request(path,options={}) {
     const response=await fetch(path,{cache:'no-store',credentials:'same-origin',...options});
     if(response.status===401){relogin();throw new Error('Войдите в админку');}
-    if(!response.ok){const value=await response.json().catch(()=>({}));throw new Error(value.message||'Не удалось выполнить запрос. Повторите попытку.');}
+    if(!response.ok){const value=await response.json().catch(()=>({}));const error=new Error(value.message||'Не удалось выполнить запрос. Повторите попытку.');error.status=response.status;throw error;}
     return response;
   }
   const headers=()=>({'content-type':'application/json','x-vachacast-csrf':csrf});
@@ -31,22 +77,18 @@
   }
   function showTransition() {
     const processing = $('sound-processing').checked, smart = $('transition-smart').checked;
-    $('transition-smart').disabled = !processing;
-    $('transition-seconds').disabled = !processing || smart;
+    $('sound-processing').disabled = !transitionLoaded;
+    $('transition-smart').disabled = !transitionLoaded || !processing;
+    $('transition-seconds').disabled = !transitionLoaded || !processing || smart;
     $('transition-mode').textContent = !processing ? 'Без обработки и наложения. Настройки переходов сохранены.' : smart ? 'Наложение около 0,65 секунды, при тихом затухании — до 3 секунд. На коротких треках сокращается.' : 'Длительность задаётся вручную.';
   }
   async function transitions(){
-    try{const value=await(await request('/admin/api/transitions')).json();transitionRevision=value.settings.revision;
-      if (!transitionDirty) {
-        $('transition-seconds').value = String(value.settings.seconds);
-        $('transition-smart').checked = !!value.settings.smart;
-        $('sound-processing').checked = value.settings.processing;
-      }
-      $('sound-processing').disabled = false;
-      $('transition-smart').disabled = false;
-      showTransition();
-      $('transition-save').disabled = false;
-    }catch(error){message('transition-status',error.message,true);}
+    const cycle=transitionChanges;
+    try{
+      const value=await transitionRequest();
+      if(cycle!==transitionChanges||transitionSaving||transitionDirty)return;
+      applyTransition(value.settings);
+    }catch(error){transitionNotice(error.message,true);}
   }
   function streamLinks(){
     for(const [kind,path] of Object.entries({mp3:'/listen/vachacast/radio.mp3',hls:'/radio/hls/live.m3u8'})){
@@ -96,24 +138,11 @@
       try{const value=await(await request('/admin/api/playback',{method:'POST',headers:headers(),body:JSON.stringify({mode:$('playback-mode').value,revision:playbackRevision})})).json();playbackRevision=value.settings.revision;playbackDirty=false;message('playback-status',value.message);}
       catch(error){message('playback-status',error.message,true);}finally{$('playback-save').disabled=false;}
     });
-    $('sound-processing').addEventListener('change',()=>{transitionDirty=true;showTransition();message('transition-status','');});
-    $('transition-smart').addEventListener('change', () => {
-      transitionDirty = true;
-      showTransition();
-      message('transition-status', '');
+    for(const id of ['sound-processing','transition-smart','transition-seconds'])$(id).addEventListener('change',()=>{
+      if(!transitionLoaded)return;
+      transitionChanges++;transitionDirty=true;showTransition();void saveTransitions();
     });
-    $('transition-seconds').addEventListener('change',()=>{transitionDirty=true;message('transition-status','');});
-    $('transitions-form').addEventListener('submit',async event=>{
-      event.preventDefault();if($('transition-save').disabled)return;$('transition-save').disabled=true;
-      $('sound-processing').disabled = true;
-      $('transition-smart').disabled = true;
-      $('transition-seconds').disabled = true;
-      message('transition-status','Сохраняем…');
-      try{const value=await(await request('/admin/api/transitions',{method:'POST',headers:headers(),body:JSON.stringify({processing:$('sound-processing').checked,smart:$('transition-smart').checked,seconds:Number($('transition-seconds').value),revision:transitionRevision})})).json();
-        transitionRevision=value.settings.revision;transitionDirty=false;message('transition-status','Настройка сохранена. Применится со следующей песни.');
-        showTransition();
-      }catch(error){message('transition-status',error.message,true);}finally{$('transition-save').disabled=false;$('sound-processing').disabled=false;showTransition();}
-    });
+    $('transitions-form').addEventListener('submit',event=>event.preventDefault());
     $('radio-form').addEventListener('input',()=>{dirty=true;message('radio-status','');});
     $('radio-form').addEventListener('submit',async event=>{
       event.preventDefault();if($('radio-save').disabled)return;$('radio-save').disabled=true;message('radio-status','Сохраняем…');
