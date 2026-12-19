@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.10
+
+- Start optional metadata lookup during audio preparation for admin uploads. See [release notes](docs/RELEASE-0.8.10.md).
+
 ## 0.8.9
 
 - Refresh library metadata and cover art when background autofill completes. See [release notes](docs/RELEASE-0.8.9.md).
