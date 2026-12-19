@@ -242,12 +242,16 @@ impl Db {
         let c = self.connection.lock().unwrap();
         let delivery = delivery::read(&c)?;
         let delay = delivery.delay_seconds();
+        let processing: bool =
+            c.query_row("SELECT NOT EXISTS(SELECT 1 FROM audio_bypass)", [], |r| {
+                r.get(0)
+            })?;
         let smart: bool =
-            c.query_row("SELECT EXISTS(SELECT 1 FROM smart_transitions)", [], |r| {
+            c.query_row("SELECT NOT EXISTS(SELECT 1 FROM audio_bypass) AND EXISTS(SELECT 1 FROM smart_transitions)", [], |r| {
                 r.get(0)
             })?;
         let mut profiles = HashMap::new();
-        {
+        if processing {
             let mut q=c.prepare("SELECT a.track_id,a.profile FROM audio_profiles a JOIN tracks t ON t.id=a.track_id AND t.audio_hash=a.source_hash WHERE a.profile IS NOT NULL")?;
             for row in q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
                 let (id, raw) = row?;
@@ -334,7 +338,9 @@ impl Db {
             counter,
             profiles: std::sync::Arc::new(profiles),
             smart,
-            transition: if smart {
+            transition: if !processing {
+                0
+            } else if smart {
                 3
             } else {
                 c.query_row(
@@ -521,6 +527,7 @@ mod tests {
         let track = tracks.iter().find(|t| t.id == id).unwrap().clone();
         let play = db.start(seq, &id, 100.).unwrap();
         db.save_transition_settings(crate::db::TransitionSettings {
+            processing: true,
             smart: false,
             seconds: 2,
             revision: 0,
@@ -543,6 +550,33 @@ mod tests {
         assert_eq!(model.upcoming[0].started_at, 112.);
         assert_eq!(model.upcoming[0].reason, "scheduled");
         db.end(play, "completed", 112.).unwrap();
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn bypass_forecast_uses_original_duration_without_overlap() {
+        let (root, db, _, _, tracks) = lab();
+        let (track, _) = start(&db);
+        let mut setting = db.transition_settings().unwrap();
+        setting.smart = true;
+        setting.seconds = 3;
+        setting.processing = false;
+        db.save_transition_settings(setting).unwrap();
+        let profile = r#"{"duration":1,"start":1,"end":2,"pad_in":0,"pad_out":0,"head":3,"tail":3,"loudness":-14,"range":3,"bass":1,"high":1}"#;
+        for t in &tracks {
+            db.connection.lock().unwrap().execute(
+                "INSERT INTO audio_profiles(track_id,source_hash,profile) SELECT id,audio_hash,?2 FROM tracks WHERE id=?1",
+                params![t.id, profile]).unwrap();
+        }
+        let snapshot = db
+            .air_snapshot(101., true, Some((track.clone(), 100.)))
+            .unwrap();
+        assert_eq!(
+            snapshot.current.unwrap().expected_end,
+            Some(100. + track.duration)
+        );
+        assert_eq!(snapshot.upcoming[0].started_at, 100. + track.duration);
+        assert!(snapshot.upcoming.iter().all(|e| e.track.duration >= 2.));
         drop(db);
         std::fs::remove_dir_all(root).unwrap();
     }

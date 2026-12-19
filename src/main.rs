@@ -108,6 +108,7 @@ struct Live {
     fading: Option<(String, u64)>,
     active_transition: u8,
     active_smart: bool,
+    active_processing: bool,
     rendered: bool,
 }
 #[derive(Clone)]
@@ -487,7 +488,7 @@ async fn play_session(app: &App, stop: &mut watch::Receiver<bool>) -> Result<()>
         if !output.boundary(app, stop).await? {
             return Ok(());
         }
-        if rendered {
+        if rendered && app.db.transition_settings()?.processing {
             match mixed::run(app, stop, &mut output, &mut last_artist).await? {
                 TrackOutcome::Stopped => return Ok(()),
                 _ => continue,
@@ -520,6 +521,8 @@ async fn play_session(app: &App, stop: &mut watch::Receiver<bool>) -> Result<()>
         {
             let mut live = app.live.write().unwrap();
             live.active_transition = 0;
+            live.active_smart = false;
+            live.active_processing = false;
             live.rendered = false;
             live.fading = None;
         }

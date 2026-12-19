@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.3 — 2026-12-19
+
+- Add an enabled-by-default «Фирменный звук» switch to broadcast/transition settings.
+- Bypass all output processing and overlaps by copying source MP3 frames, preserving transition preferences for re-enabling.
+- Persist bypass in settings/backups and use original durations in the bypass forecast.
+- Switch at track boundaries without requiring a station restart.
+- See [release notes](docs/RELEASE-0.8.3.md).
+
 ## 0.8.2 — 2026-12-19
 
 - Edit a folder introduction's title and upload or replace its cover without rewriting audio.

@@ -280,6 +280,7 @@ impl Producer {
             let settings = self.app.db.transition_settings()?;
             live.active_transition = settings.seconds;
             live.active_smart = settings.smart;
+            live.active_processing = true;
         }
         self.cue
             .send(Cue {
@@ -305,6 +306,10 @@ impl Producer {
             if app.playback.snapshot().0.paused {
                 drop(gate);
                 continue;
+            }
+            if !app.db.transition_settings()?.processing {
+                self.input.shutdown().await?;
+                return Ok(self.last_artist);
             }
             let mut selected = select_next(&app, self.last_artist.as_deref(), None)?;
             let Some(decoder) = Decoder::open(&app, &selected).await? else {
@@ -341,6 +346,19 @@ impl Producer {
                     return Ok(self.last_artist);
                 }
                 let settings = app.db.transition_settings()?;
+                if !settings.processing {
+                    self.write(&tail).await?;
+                    if !self.wait_boundary().await? {
+                        return Ok(self.last_artist);
+                    }
+                    app.db.end(
+                        self.state.play.swap(0, Ordering::AcqRel),
+                        "completed",
+                        now(),
+                    )?;
+                    self.input.shutdown().await?;
+                    return Ok(self.last_artist);
+                }
                 let desired = if settings.smart { 3 } else { settings.seconds };
                 let possible = (usize::from(desired) * RATE)
                     .min(tail.len() / SAMPLE)

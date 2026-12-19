@@ -4,10 +4,15 @@ use serde::Deserialize;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct TransitionSettings {
+    #[serde(default = "processing_default")]
+    pub processing: bool,
     #[serde(default)]
     pub smart: bool,
     pub seconds: u8,
     pub revision: i64,
+}
+fn processing_default() -> bool {
+    true
 }
 pub(super) fn migrate(c: &mut Connection) -> Result<()> {
     let tx = c.transaction()?;
@@ -18,10 +23,11 @@ pub(super) fn migrate(c: &mut Connection) -> Result<()> {
 impl Db {
     pub fn transition_settings(&self) -> Result<TransitionSettings> {
         Ok(self.connection.lock().unwrap().query_row(
-            "SELECT transition_seconds,revision,EXISTS(SELECT 1 FROM smart_transitions) FROM audio_settings WHERE singleton=1",
+            "SELECT transition_seconds,revision,EXISTS(SELECT 1 FROM smart_transitions),NOT EXISTS(SELECT 1 FROM audio_bypass) FROM audio_settings WHERE singleton=1",
             [],
             |r| {
                 Ok(TransitionSettings {
+                    processing: r.get(3)?,
                     seconds: r.get(0)?,
                     revision: r.get(1)?, smart:r.get(2)?,
                 })
@@ -44,6 +50,11 @@ impl Db {
         } else {
             tx.execute("DELETE FROM smart_transitions", [])?;
         }
+        if value.processing {
+            tx.execute("DELETE FROM audio_bypass", [])?;
+        } else {
+            tx.execute("INSERT OR IGNORE INTO audio_bypass VALUES(1)", [])?;
+        }
         tx.commit()?;
         value.revision += 1;
         Ok(value)
@@ -64,6 +75,7 @@ mod tests {
         assert_eq!(
             db.transition_settings().unwrap(),
             TransitionSettings {
+                processing: true,
                 smart: false,
                 seconds: 0,
                 revision: 0
@@ -80,6 +92,7 @@ mod tests {
         }
         assert!(
             db.save_transition_settings(TransitionSettings {
+                processing: true,
                 smart: false,
                 seconds: 4,
                 revision: 4
@@ -91,6 +104,39 @@ mod tests {
         assert_eq!(db.transition_settings().unwrap().revision, 4);
         assert!(db.transition_settings().unwrap().smart);
         drop(db);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn bypass_defaults_on_preserves_preferences_and_survives_restart() {
+        let root = std::env::temp_dir().join(format!("bypass-{}", rand::random::<u64>()));
+        let db = Db::open(&root).unwrap();
+        let mut settings = db.transition_settings().unwrap();
+        assert!(settings.processing);
+        settings.smart = true;
+        settings.seconds = 2;
+        settings.processing = false;
+        let saved = db.save_transition_settings(settings).unwrap();
+        assert!(db.save_transition_settings(settings).is_err());
+        db.backup(&root.join("backup.sqlite3")).unwrap();
+        drop(db);
+        let db = Db::open(&root).unwrap();
+        assert_eq!(db.transition_settings().unwrap(), saved);
+        let mut enabled = saved;
+        enabled.processing = true;
+        let enabled = db.save_transition_settings(enabled).unwrap();
+        assert!(enabled.smart && enabled.seconds == 2 && enabled.processing);
+        let legacy: TransitionSettings =
+            serde_json::from_str(r#"{"smart":false,"seconds":0,"revision":0}"#).unwrap();
+        assert!(legacy.processing);
+        drop(db);
+        let copy = Connection::open(root.join("backup.sqlite3")).unwrap();
+        assert_eq!(
+            copy.query_row("SELECT count(*) FROM audio_bypass", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+        drop(copy);
         std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
