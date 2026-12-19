@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.8
+
+- Optional track autofill for new admin uploads with persistent installation and switch. See [release notes](docs/RELEASE-0.8.8.md).
+
 ## 0.8.7 — 2026-12-19
 
 - Limit forecast reads to the live track, history, queue, introductions and active scheduling pools.
@@ -191,3 +195,4 @@
   Packed Audio HLS, compatibility API and private site test controls.
 - Acceptance is documented in private stage reports; untested devices and
   production reliability are not implied by this version.
+
