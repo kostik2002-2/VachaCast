@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.12
+
+- Keep the playlist settings scrollbar inside the form. See [release notes](docs/RELEASE-0.8.12.md).
+
 ## 0.8.11
 
 - Cache versioned covers and use 128px thumbnails in admin lists. See [release notes](docs/RELEASE-0.8.11.md).
