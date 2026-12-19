@@ -312,7 +312,7 @@ impl Db {
                 .connection
                 .lock()
                 .unwrap()
-                .query_row("SELECT enabled FROM tracks WHERE id=?1", [&id], |r| {
+                .query_row("SELECT CASE WHEN enabled=-2 AND EXISTS(SELECT 1 FROM folder_intros WHERE track_id=?1) THEN 1 ELSE enabled END FROM tracks WHERE id=?1", [&id], |r| {
                     r.get(0)
                 })
                 .optional()?;

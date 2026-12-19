@@ -42,7 +42,7 @@ struct Rule {
 #[derive(Clone)]
 struct Forecast {
     labels: HashMap<String, String>,
-    groups: HashMap<String, Vec<Track>>,
+    groups: std::sync::Arc<HashMap<String, Vec<Track>>>,
     bags: HashMap<String, Bag>,
     rules: Vec<Rule>,
     queue: VecDeque<Track>,
@@ -290,23 +290,39 @@ impl Db {
             c.query_row("SELECT NOT EXISTS(SELECT 1 FROM audio_bypass) AND EXISTS(SELECT 1 FROM smart_transitions)", [], |r| {
                 r.get(0)
             })?;
+        // Only scheduled folders need a draw pool. The main rotation is
+        // already materialized in queue. Keep recent deleted history and
+        // the live track (which may already have left the queue).
         let mut profiles = HashMap::new();
-        if processing {
-            let mut q=c.prepare("SELECT a.track_id,a.profile FROM audio_profiles a JOIN tracks t ON t.id=a.track_id AND t.audio_hash=a.source_hash WHERE a.profile IS NOT NULL")?;
-            for row in q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
-                let (id, raw) = row?;
-                if let Ok(p) = serde_json::from_str::<crate::audio::Profile>(&raw) {
-                    profiles.insert(id, p);
+        let mut tracks = HashMap::new();
+        {
+            let mut q = c.prepare(
+                "WITH recent AS (
+                    SELECT track_id FROM plays WHERE ended IS NOT NULL ORDER BY id DESC LIMIT 10
+                 ), wanted(id) AS (
+                    SELECT track_id FROM queue
+                    UNION SELECT track_id FROM recent
+                    UNION SELECT ?1
+                    UNION SELECT track_id FROM folder_intros
+                    UNION SELECT m.track_id FROM playlist_settings s
+                      CROSS JOIN playlist_tracks m ON m.playlist_id=s.playlist_id
+                      WHERE s.enabled=1
+                 )
+                 SELECT t.id,t.artist,t.title,t.album,t.art,t.duration,t.path,a.profile
+                 FROM wanted w CROSS JOIN tracks t ON t.id=w.id
+                 LEFT JOIN audio_profiles a ON ?2 AND a.track_id=t.id AND a.source_hash=t.audio_hash",
+            )?;
+            let live_id = current.as_ref().map(|(track, _)| track.id.as_str());
+            let mut rows = q.query(params![live_id, processing])?;
+            while let Some(row) = rows.next()? {
+                let mut track = track_row(row)?;
+                if let Some(raw) = row.get::<_, Option<String>>(7)?
+                    && let Ok(p) = serde_json::from_str::<crate::audio::Profile>(&raw)
+                {
+                    track.duration = p.duration;
+                    profiles.insert(track.id.clone(), p);
                 }
-            }
-        }
-        let mut tracks: HashMap<_, _> = read_tracks_from(&c, 0)?
-            .into_iter()
-            .map(|t| (t.id.clone(), t))
-            .collect();
-        for (id, p) in &profiles {
-            if let Some(t) = tracks.get_mut(id) {
-                t.duration = p.duration;
+                tracks.insert(track.id.clone(), track);
             }
         }
         let labels = {
@@ -316,7 +332,7 @@ impl Db {
         };
         let mut groups: HashMap<String, Vec<Track>> = HashMap::new();
         {
-            let mut s=c.prepare("SELECT m.playlist_id,t.id FROM playlist_tracks m JOIN tracks t ON t.id=m.track_id WHERE t.enabled=1 ORDER BY t.id")?;
+            let mut s=c.prepare("SELECT m.playlist_id,t.id FROM playlist_settings s CROSS JOIN playlist_tracks m ON m.playlist_id=s.playlist_id CROSS JOIN tracks t ON t.id=m.track_id WHERE s.enabled=1 AND t.enabled=1 ORDER BY t.id")?;
             for r in s.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
                 let (p, id) = r?;
                 if let Some(t) = tracks.get(&id) {
@@ -326,7 +342,7 @@ impl Db {
         }
         let mut bags = HashMap::new();
         {
-            let mut s = c.prepare("SELECT playlist_id,state FROM shuffle_bags")?;
+            let mut s = c.prepare("SELECT playlist_id,state FROM shuffle_bags WHERE playlist_id IN (SELECT playlist_id FROM playlist_settings WHERE enabled=1)")?;
             for r in s.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
                 let (id, json) = r?;
                 bags.insert(id, serde_json::from_str(&json)?);
@@ -381,7 +397,7 @@ impl Db {
             jingles,
             pending,
             labels,
-            groups,
+            groups: std::sync::Arc::new(groups),
             bags,
             rules,
             queue,

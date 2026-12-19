@@ -46,7 +46,7 @@ def main():
                  "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER":str(compiler/"bin/zig-host-cc"),
                  "CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS":"-C link-self-contained=no"}
             commands=[]
-            if a.checks:commands+=[["cargo","fmt","--check"],["cargo","test","--offline","--locked"],["cargo","clippy","--offline","--locked","--","-D","warnings"]]
+            if a.checks:commands+=[["cargo","fmt","--check"],["cargo","test","--offline","--locked"],["cargo","clippy","--all-targets","--offline","--locked","--","-D","warnings"]]
             commands+=[["cargo","build","--release","--offline","--locked","--target","x86_64-unknown-linux-musl"]]
             for command in commands:
                 print(json.dumps({"stage":" ".join(command)}),flush=True);started=time.monotonic()

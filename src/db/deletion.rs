@@ -83,11 +83,33 @@ impl Db {
             .filter(|t| selected.contains(&t.id) && playing.contains(&t.id))
             .cloned()
             .collect();
+        let intro = match playlist {
+            Some((id, _)) => introductions::intro(&tx, id)?,
+            None => None,
+        };
+        if let Some(t) = &intro {
+            ensure!(
+                !playing.contains(&t.id),
+                "Playlist changed: introduction is on air"
+            );
+            ensure!(
+                tx.query_row(
+                    "SELECT count(*) FROM folder_intros WHERE track_id=?1",
+                    [&t.id],
+                    |r| r.get::<_, i64>(0)
+                )? == 1,
+                "Shared introduction"
+            );
+        }
         let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
         let mut affected = HashSet::new();
         let mut deleted = 0;
         let operation = (|| -> Result<()> {
-            for track in catalog.iter().filter(|t| selected.contains(&t.id)) {
+            for track in catalog
+                .iter()
+                .filter(|t| selected.contains(&t.id))
+                .chain(intro.iter())
+            {
                 if playing.contains(&track.id) && playlist.is_none() {
                     continue;
                 }
@@ -130,6 +152,10 @@ impl Db {
                     moved.push((source, dest));
                     fs::File::open(&folder)?.sync_all()?;
                     fs::File::open(self.root.join("library"))?.sync_all()?;
+                }
+                // Keep the hidden marker for historical plays.
+                if intro.as_ref().is_some_and(|t| t.id == track.id) {
+                    continue;
                 }
                 tx.execute("UPDATE tracks SET enabled=-1 WHERE id=?1", [&track.id])?;
                 deleted += 1;

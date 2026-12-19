@@ -1,4 +1,198 @@
 //! Hidden folder introductions and a durable, indivisible intro/song reservation.
+use super::*;
+
+pub(super) fn migrate(c: &mut Connection) -> Result<()> {
+    let tx = c.transaction()?;
+    tx.execute_batch("CREATE TABLE IF NOT EXISTS system_folders(kind TEXT PRIMARY KEY,playlist_id TEXT NOT NULL UNIQUE REFERENCES playlists(id));
+        CREATE TABLE IF NOT EXISTS folder_intros(playlist_id TEXT PRIMARY KEY REFERENCES playlists(id) ON DELETE CASCADE,track_id TEXT NOT NULL REFERENCES tracks(id));
+        CREATE TABLE IF NOT EXISTS intro_reservation(id INTEGER PRIMARY KEY CHECK(id=1),playlist_id TEXT NOT NULL REFERENCES playlists(id),track_id TEXT NOT NULL REFERENCES tracks(id),scheduled INTEGER NOT NULL);")?;
+    if !tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM system_folders WHERE kind='jingles')",
+        [],
+        |r| r.get::<_, bool>(0),
+    )? {
+        let existing: Option<String> = tx
+            .query_row(
+                "SELECT id FROM playlists WHERE name_key='джинглы'",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let id = existing.unwrap_or_else(|| "jingles".into());
+        tx.execute(
+            "INSERT OR IGNORE INTO playlists(id,name,name_key) VALUES(?1,'Джинглы','джинглы')",
+            [&id],
+        )?;
+        tx.execute("INSERT INTO system_folders VALUES('jingles',?1)", [&id])?;
+        tx.execute("INSERT OR IGNORE INTO jingle_folders VALUES(?1)", [&id])?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+pub(super) fn protected(c: &Connection, id: &str) -> Result<bool> {
+    Ok(id == "main"
+        || c.query_row(
+            "SELECT EXISTS(SELECT 1 FROM system_folders WHERE playlist_id=?1)",
+            [id],
+            |r| r.get(0),
+        )?)
+}
+pub(super) fn check_target(c: &Connection, id: &str, revision: i64) -> Result<()> {
+    ensure!(!protected(c, id)?, "Invalid playlist introduction target");
+    let current: Option<i64> = c
+        .query_row("SELECT revision FROM playlists WHERE id=?1", [id], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    ensure!(current == Some(revision), "Playlist changed");
+    ensure!(
+        !c.query_row(
+            "SELECT EXISTS(SELECT 1 FROM intro_reservation WHERE playlist_id=?1)",
+            [id],
+            |r| r.get::<_, bool>(0)
+        )?,
+        "Playlist changed: introduction is on air"
+    );
+    Ok(())
+}
+pub(super) fn pending(c: &Connection) -> Result<Option<(Track, String, bool)>> {
+    Ok(c.query_row("SELECT t.id,t.artist,t.title,t.album,t.art,t.duration,t.path,r.playlist_id,r.scheduled FROM intro_reservation r JOIN tracks t ON t.id=r.track_id WHERE r.id=1 AND t.enabled=1",[],|r|Ok((track_row(r)?,r.get(7)?,r.get(8)?))).optional()?)
+}
+pub(super) fn intro(c: &Connection, id: &str) -> Result<Option<Track>> {
+    Ok(c.query_row("SELECT t.id,t.artist,t.title,t.album,t.art,t.duration,t.path FROM folder_intros i JOIN tracks t ON t.id=i.track_id WHERE i.playlist_id=?1 AND t.enabled=-2",[id],track_row).optional()?)
+}
+impl Db {
+    pub fn is_introduction(&self, id: &str) -> Result<bool> {
+        Ok(self.connection.lock().unwrap().query_row(
+            "SELECT EXISTS(SELECT 1 FROM tracks WHERE id=?1 AND enabled=-2)",
+            [id],
+            |r| r.get(0),
+        )?)
+    }
+    // Called after commit while holding the library gate and DB connection.
+    // Only retire generated files that no current or historical row uses.
+    fn retire_intro_cover(&self, c: &Connection, art: &str) -> Result<()> {
+        let Some(file) = art.strip_prefix("/covers/") else {
+            return Ok(());
+        };
+        let Some(hash) = file.strip_suffix(".webp") else {
+            return Ok(());
+        };
+        if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Ok(());
+        }
+        let source = self.root.join("covers").join(file);
+        if source.is_symlink()
+            || !source.is_file()
+            || c.query_row(
+                "SELECT EXISTS(SELECT 1 FROM tracks WHERE art=?1)",
+                [art],
+                |row| row.get::<_, bool>(0),
+            )?
+        {
+            return Ok(());
+        }
+        let folder = self
+            .root
+            .join("trash")
+            .join(format!("{:032x}", rand::random::<u128>()));
+        std::fs::create_dir_all(&folder)?;
+        std::fs::rename(source, folder.join(file))?;
+        Ok(())
+    }
+    pub fn edit_introduction(
+        &self,
+        id: &str,
+        revision: i64,
+        expected: &str,
+        title: Option<&str>,
+        art: Option<&str>,
+    ) -> Result<Track> {
+        let mut c = self.connection.lock().unwrap();
+        let tx = c.transaction()?;
+        check_target(&tx, id, revision)?;
+        let mut track = intro(&tx, id)?.ok_or_else(|| anyhow::anyhow!("Introduction missing"))?;
+        ensure!(track.id == expected, "Playlist changed");
+        if let Some(title) = title {
+            let title = title.trim();
+            ensure!(
+                !title.is_empty()
+                    && title.len() <= 512
+                    && title.chars().count() <= 120
+                    && !title.chars().any(char::is_control),
+                "Invalid introduction title"
+            );
+            track.title = title.into();
+        }
+        let previous_art = track.art.clone();
+        if let Some(art) = art {
+            track.art = art.into();
+        }
+        tx.execute(
+            "UPDATE tracks SET title=?2,art=?3,metadata_hash=?4 WHERE id=?1 AND enabled=-2",
+            params![
+                track.id,
+                track.title,
+                track.art,
+                track_metadata_hash(&track)
+            ],
+        )?;
+        tx.execute("UPDATE playlists SET revision=revision+1 WHERE id=?1", [id])?;
+        tx.commit()?;
+        if previous_art != track.art
+            && let Err(error) = self.retire_intro_cover(&c, &previous_art)
+        {
+            tracing::warn!(event="intro_cover_retained", %error);
+        }
+        Ok(track)
+    }
+    pub fn folder_protected(&self, id: &str) -> Result<bool> {
+        protected(&self.connection.lock().unwrap(), id)
+    }
+    pub fn introduction(&self, id: &str) -> Result<Option<Track>> {
+        intro(&self.connection.lock().unwrap(), id)
+    }
+    pub fn pending_song(&self) -> Result<Option<String>> {
+        Ok(pending(&self.connection.lock().unwrap())?.map(|p| p.0.id))
+    }
+    pub fn introduction_target(&self, id: &str, revision: i64) -> Result<()> {
+        check_target(&self.connection.lock().unwrap(), id, revision)
+    }
+    pub fn save_introduction(
+        &self,
+        id: &str,
+        revision: i64,
+        track: Option<&Track>,
+        hash: Option<&str>,
+    ) -> Result<()> {
+        let mut c = self.connection.lock().unwrap();
+        let tx = c.transaction()?;
+        check_target(&tx, id, revision)?;
+        let previous = intro(&tx, id)?;
+        if let Some(t) = track {
+            ensure!(
+                t.duration > 0. && t.duration <= 120.,
+                "Invalid playlist introduction duration"
+            );
+            tx.execute("INSERT INTO tracks(id,artist,title,album,art,duration,path,audio_hash,metadata_hash,enabled) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,-2)",params![t.id,t.artist,t.title,t.album,t.art,t.duration,t.path,hash,track_metadata_hash(t)])?;
+            tx.execute("INSERT INTO folder_intros VALUES(?1,?2) ON CONFLICT(playlist_id) DO UPDATE SET track_id=excluded.track_id",params![id,t.id])?;
+        } else {
+            tx.execute("DELETE FROM folder_intros WHERE playlist_id=?1", [id])?;
+        }
+        tx.execute("UPDATE playlists SET revision=revision+1 WHERE id=?1", [id])?;
+        tx.commit()?;
+        if let Some(previous) = previous
+            && track.is_none_or(|t| t.id != previous.id)
+        {
+            let path = self.root.join(format!("library/{}.mp3", previous.id));
+            if !path.is_symlink() {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -245,160 +439,67 @@ mod tests {
         drop(db);
         std::fs::remove_dir_all(root).unwrap();
     }
-}
-use super::*;
-
-pub(super) fn migrate(c: &mut Connection) -> Result<()> {
-    let tx = c.transaction()?;
-    tx.execute_batch("CREATE TABLE IF NOT EXISTS system_folders(kind TEXT PRIMARY KEY,playlist_id TEXT NOT NULL UNIQUE REFERENCES playlists(id));
-        CREATE TABLE IF NOT EXISTS folder_intros(playlist_id TEXT PRIMARY KEY REFERENCES playlists(id) ON DELETE CASCADE,track_id TEXT NOT NULL REFERENCES tracks(id));
-        CREATE TABLE IF NOT EXISTS intro_reservation(id INTEGER PRIMARY KEY CHECK(id=1),playlist_id TEXT NOT NULL REFERENCES playlists(id),track_id TEXT NOT NULL REFERENCES tracks(id),scheduled INTEGER NOT NULL);")?;
-    if !tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM system_folders WHERE kind='jingles')",
-        [],
-        |r| r.get::<_, bool>(0),
-    )? {
-        let existing: Option<String> = tx
-            .query_row(
-                "SELECT id FROM playlists WHERE name_key='джинглы'",
-                [],
-                |r| r.get(0),
-            )
-            .optional()?;
-        let id = existing.unwrap_or_else(|| "jingles".into());
-        tx.execute(
-            "INSERT OR IGNORE INTO playlists(id,name,name_key) VALUES(?1,'Джинглы','джинглы')",
-            [&id],
-        )?;
-        tx.execute("INSERT INTO system_folders VALUES('jingles',?1)", [&id])?;
-        tx.execute("INSERT OR IGNORE INTO jingle_folders VALUES(?1)", [&id])?;
+    #[test]
+    fn only_unreferenced_intro_covers_move_to_trash() {
+        let (root, db, folder, intro, song) = collision_fixture();
+        let file = format!("{}.webp", "a".repeat(64));
+        let art = format!("/covers/{file}");
+        let path = root.join("covers").join(&file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, b"fixture").unwrap();
+        db.edit_introduction(&folder, 3, &intro.id, None, Some(&art))
+            .unwrap();
+        let set_song = |value: &str| {
+            db.connection
+                .lock()
+                .unwrap()
+                .execute(
+                    "UPDATE tracks SET art=?1 WHERE id=?2",
+                    params![value, song.id],
+                )
+                .unwrap();
+        };
+        set_song(&art);
+        db.edit_introduction(&folder, 4, &intro.id, None, Some("fallback"))
+            .unwrap();
+        assert!(path.exists());
+        set_song("fallback");
+        db.edit_introduction(&folder, 5, &intro.id, None, Some(&art))
+            .unwrap();
+        db.edit_introduction(&folder, 6, &intro.id, None, Some("fallback"))
+            .unwrap();
+        assert!(!path.exists());
+        assert!(
+            std::fs::read_dir(root.join("trash")).unwrap().any(|e| e
+                .unwrap()
+                .path()
+                .join(&file)
+                .exists())
+        );
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
     }
-    tx.commit()?;
-    Ok(())
-}
-pub(super) fn protected(c: &Connection, id: &str) -> Result<bool> {
-    Ok(id == "main"
-        || c.query_row(
-            "SELECT EXISTS(SELECT 1 FROM system_folders WHERE playlist_id=?1)",
-            [id],
-            |r| r.get(0),
-        )?)
-}
-pub(super) fn check_target(c: &Connection, id: &str, revision: i64) -> Result<()> {
-    ensure!(!protected(c, id)?, "Invalid playlist introduction target");
-    let current: Option<i64> = c
-        .query_row("SELECT revision FROM playlists WHERE id=?1", [id], |r| {
-            r.get(0)
-        })
-        .optional()?;
-    ensure!(current == Some(revision), "Playlist changed");
-    ensure!(
-        !c.query_row(
-            "SELECT EXISTS(SELECT 1 FROM intro_reservation WHERE playlist_id=?1)",
-            [id],
-            |r| r.get::<_, bool>(0)
-        )?,
-        "Playlist changed: introduction is on air"
-    );
-    Ok(())
-}
-pub(super) fn pending(c: &Connection) -> Result<Option<(Track, String, bool)>> {
-    Ok(c.query_row("SELECT t.id,t.artist,t.title,t.album,t.art,t.duration,t.path,r.playlist_id,r.scheduled FROM intro_reservation r JOIN tracks t ON t.id=r.track_id WHERE r.id=1 AND t.enabled=1",[],|r|Ok((track_row(r)?,r.get(7)?,r.get(8)?))).optional()?)
-}
-pub(super) fn intro(c: &Connection, id: &str) -> Result<Option<Track>> {
-    Ok(c.query_row("SELECT t.id,t.artist,t.title,t.album,t.art,t.duration,t.path FROM folder_intros i JOIN tracks t ON t.id=i.track_id WHERE i.playlist_id=?1 AND t.enabled=-2",[id],track_row).optional()?)
-}
-impl Db {
-    pub fn is_introduction(&self, id: &str) -> Result<bool> {
-        Ok(self.connection.lock().unwrap().query_row(
-            "SELECT EXISTS(SELECT 1 FROM tracks WHERE id=?1 AND enabled=-2)",
-            [id],
-            |r| r.get(0),
-        )?)
-    }
-    pub fn edit_introduction(
-        &self,
-        id: &str,
-        revision: i64,
-        expected: &str,
-        title: Option<&str>,
-        art: Option<&str>,
-    ) -> Result<Track> {
-        let mut c = self.connection.lock().unwrap();
-        let tx = c.transaction()?;
-        check_target(&tx, id, revision)?;
-        let mut track = intro(&tx, id)?.ok_or_else(|| anyhow::anyhow!("Introduction missing"))?;
-        ensure!(track.id == expected, "Playlist changed");
-        if let Some(title) = title {
-            let title = title.trim();
-            ensure!(
-                !title.is_empty()
-                    && title.len() <= 512
-                    && title.chars().count() <= 120
-                    && !title.chars().any(char::is_control),
-                "Invalid introduction title"
-            );
-            track.title = title.into();
-        }
-        if let Some(art) = art {
-            track.art = art.into();
-        }
-        tx.execute(
-            "UPDATE tracks SET title=?2,art=?3,metadata_hash=?4 WHERE id=?1 AND enabled=-2",
-            params![
-                track.id,
-                track.title,
-                track.art,
-                track_metadata_hash(&track)
-            ],
-        )?;
-        tx.execute("UPDATE playlists SET revision=revision+1 WHERE id=?1", [id])?;
-        tx.commit()?;
-        Ok(track)
-    }
-    pub fn folder_protected(&self, id: &str) -> Result<bool> {
-        protected(&self.connection.lock().unwrap(), id)
-    }
-    pub fn introduction(&self, id: &str) -> Result<Option<Track>> {
-        intro(&self.connection.lock().unwrap(), id)
-    }
-    pub fn pending_song(&self) -> Result<Option<String>> {
-        Ok(pending(&self.connection.lock().unwrap())?.map(|p| p.0.id))
-    }
-    pub fn introduction_target(&self, id: &str, revision: i64) -> Result<()> {
-        check_target(&self.connection.lock().unwrap(), id, revision)
-    }
-    pub fn save_introduction(
-        &self,
-        id: &str,
-        revision: i64,
-        track: Option<&Track>,
-        hash: Option<&str>,
-    ) -> Result<()> {
-        let mut c = self.connection.lock().unwrap();
-        let tx = c.transaction()?;
-        check_target(&tx, id, revision)?;
-        let previous = intro(&tx, id)?;
-        if let Some(t) = track {
-            ensure!(
-                t.duration > 0. && t.duration <= 120.,
-                "Invalid playlist introduction duration"
-            );
-            tx.execute("INSERT INTO tracks(id,artist,title,album,art,duration,path,audio_hash,metadata_hash,enabled) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,-2)",params![t.id,t.artist,t.title,t.album,t.art,t.duration,t.path,hash,track_metadata_hash(t)])?;
-            tx.execute("INSERT INTO folder_intros VALUES(?1,?2) ON CONFLICT(playlist_id) DO UPDATE SET track_id=excluded.track_id",params![id,t.id])?;
-        } else {
-            tx.execute("DELETE FROM folder_intros WHERE playlist_id=?1", [id])?;
-        }
-        tx.execute("UPDATE playlists SET revision=revision+1 WHERE id=?1", [id])?;
-        tx.commit()?;
-        if let Some(previous) = previous
-            && track.is_none_or(|t| t.id != previous.id)
-        {
-            let path = self.root.join(format!("library/{}.mp3", previous.id));
-            if !path.is_symlink() {
-                let _ = std::fs::remove_file(path);
-            }
-        }
-        Ok(())
+    #[test]
+    fn folder_deletion_moves_hidden_audio_to_recoverable_trash() {
+        let (root, db, folder, intro, _) = collision_fixture();
+        let path = root.join(&intro.path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, b"fixture").unwrap();
+        let rev = db.playlist_settings(&folder).unwrap().revision;
+        assert!(
+            db.delete_selection(&[], Some((&folder, rev)), Some(&intro.id))
+                .is_err()
+        );
+        assert!(path.exists());
+        db.delete_selection(&[], Some((&folder, rev)), None)
+            .unwrap();
+        db.recover_trash().unwrap();
+        assert!(!path.exists());
+        assert!(db.is_introduction(&intro.id).unwrap());
+        assert!(std::fs::read_dir(root.join("trash")).unwrap().any(|entry| {
+            std::fs::read(entry.unwrap().path().join("audio.mp3")).is_ok_and(|v| v == b"fixture")
+        }));
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

@@ -135,7 +135,13 @@
     $('playback-mode').addEventListener('change',()=>{playbackDirty=true;playbackHint();message('playback-status','');});
     $('playback-form').addEventListener('submit',async event=>{
       event.preventDefault();if($('playback-save').disabled)return;$('playback-save').disabled=true;message('playback-status','Сохраняем…');
-      try{const value=await(await request('/admin/api/playback',{method:'POST',headers:headers(),body:JSON.stringify({mode:$('playback-mode').value,revision:playbackRevision})})).json();playbackRevision=value.settings.revision;playbackDirty=false;message('playback-status',value.message);}
+      const mode=$('playback-mode').value;
+      try{
+        const value=await(await request('/admin/api/playback',{method:'POST',headers:headers(),body:JSON.stringify({mode,revision:playbackRevision})})).json();
+        playbackRevision=value.settings.revision;
+        playbackDirty=$('playback-mode').value!==value.settings.mode;
+        message('playback-status',playbackDirty?'Режим изменён ещё раз. Сохраните новый выбор.':value.message,playbackDirty);
+      }
       catch(error){message('playback-status',error.message,true);}finally{$('playback-save').disabled=false;}
     });
     for(const id of ['sound-processing','transition-smart','transition-seconds'])$(id).addEventListener('change',()=>{
@@ -146,9 +152,14 @@
     $('radio-form').addEventListener('input',()=>{dirty=true;message('radio-status','');});
     $('radio-form').addEventListener('submit',async event=>{
       event.preventDefault();if($('radio-save').disabled)return;$('radio-save').disabled=true;message('radio-status','Сохраняем…');
-      try{const value=await(await request('/admin/api/settings',{method:'POST',headers:headers(),body:JSON.stringify({name:$('station-name').value,description:$('station-description').value,revision})})).json();revision=value.settings.revision;dirty=false;
-        $('station-name').value=value.settings.name;$('station-description').value=value.settings.description;
-        document.dispatchEvent(new CustomEvent('vachacast-identity',{detail:value.settings}));message('radio-status','Настройки сохранены.');
+      const name=$('station-name').value,description=$('station-description').value;
+      try{
+        const value=await(await request('/admin/api/settings',{method:'POST',headers:headers(),body:JSON.stringify({name,description,revision})})).json();
+        revision=value.settings.revision;
+        dirty=name!==$('station-name').value||description!==$('station-description').value;
+        if(!dirty){$('station-name').value=value.settings.name;$('station-description').value=value.settings.description;}
+        document.dispatchEvent(new CustomEvent('vachacast-identity',{detail:value.settings}));
+        message('radio-status',dirty?'Есть новые изменения. Сохраните их отдельно.':'Настройки сохранены.',dirty);
       }catch(error){message('radio-status',error.message,true);}finally{$('radio-save').disabled=false;}
     });
     $('password-form').addEventListener('submit',async event=>{
