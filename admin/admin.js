@@ -315,8 +315,14 @@
     } catch (error) { if (cycle === settingsCycle && $('settings-dialog').open) { $('settings-error').textContent = error.message; $('settings-error').hidden = false; } }
     finally { if (!succeeded && cycle === settingsCycle) finishSettings(); }
   });
+  let currentIntroduction=null;
   async function loadIntroduction(){
     const data=await request('/admin/api/playlists/'+encodeURIComponent(settingsId)+'/intro');
+    currentIntroduction=data.track;
+    $('folder-intro-editor').hidden=!data.track;
+    $('folder-intro-title-input').value=data.track?.title||'';
+    $('folder-intro-cover-preview').src=data.track?.art||'/covers/fallback.svg';
+    $('folder-intro-cover-file').value='';
     const audio=$('folder-intro-audio');audio.pause();audio.removeAttribute('src');audio.hidden=!data.track;
     $('folder-intro-remove').hidden=!data.track;
     if(data.track)audio.src='/admin/api/playlists/'+encodeURIComponent(settingsId)+'/intro/audio?v='+data.track.id;
@@ -338,6 +344,24 @@
     }catch(error){$('folder-intro-status').textContent=error.message;}
     finally{settingsPending=false;playlistBusy=false;$('settings-save').disabled=false;$('folder-intro-upload').disabled=false;$('folder-intro-remove').disabled=false;selectionControls();}
   }
+  async function editIntroduction(cover=false){
+    if(settingsPending||!settingsOriginal||!currentIntroduction)return;
+    const file=$('folder-intro-cover-file').files[0],title=$('folder-intro-title-input').value.trim();
+    if(cover&&(!file||file.size>8*1024*1024)){$('folder-intro-status').textContent='Выберите обложку до 8 МиБ.';return;}
+    if(!cover&&!title){$('folder-intro-status').textContent='Введите название джингла.';return;}
+    settingsPending=true;playlistBusy=true;selectionControls();$('settings-save').disabled=true;
+    for(const id of ['folder-intro-upload','folder-intro-remove','folder-intro-save','folder-intro-cover-upload'])$(id).disabled=true;
+    $('folder-intro-status').textContent='Сохраняем…';
+    try{
+      const path='/admin/api/playlists/'+encodeURIComponent(settingsId)+'/intro/'+(cover?'cover':'metadata');
+      await request(path,{method:'POST',headers:{'x-vachacast-csrf':csrf,'x-vachacast-revision':String(settingsOriginal.revision),'content-type':cover?'application/octet-stream':'application/json'},body:cover?file:JSON.stringify({revision:settingsOriginal.revision,track_id:currentIntroduction.id,title})});
+      const data=await request('/admin/api/playlists/'+encodeURIComponent(settingsId)+'/settings');settingsOriginal.revision=data.settings.revision;
+      await loadIntroduction();$('folder-intro-status').textContent=cover?'Обложка сохранена.':'Название сохранено.';await library();
+    }catch(error){$('folder-intro-status').textContent=error.message;}
+    finally{settingsPending=false;playlistBusy=false;$('settings-save').disabled=false;for(const id of ['folder-intro-upload','folder-intro-remove','folder-intro-save','folder-intro-cover-upload'])$(id).disabled=false;selectionControls();}
+  }
+  $('folder-intro-save').addEventListener('click',()=>void editIntroduction());
+  $('folder-intro-cover-upload').addEventListener('click',()=>void editIntroduction(true));
   $('folder-intro-upload').addEventListener('click',()=>void changeIntroduction());
   $('folder-intro-remove').addEventListener('click',()=>void changeIntroduction(true));
   $('settings-dialog').addEventListener('close',()=>{$('folder-intro-audio').pause();$('folder-intro-audio').removeAttribute('src');});

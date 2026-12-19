@@ -77,6 +77,71 @@ pub fn normalize_filename(value: &str) -> Result<String> {
     );
     Ok(name.to_string())
 }
+/// Folder introductions alone may resample an otherwise valid MP3.
+pub fn prepare_introduction(input: &Path, work: &Path) -> Result<std::path::PathBuf> {
+    let info = probe(input)?;
+    let audio: Vec<_> = info["streams"]
+        .as_array()
+        .context("No streams")?
+        .iter()
+        .filter(|s| s["codec_type"] == "audio")
+        .collect();
+    ensure!(
+        audio.len() == 1,
+        "Introduction format: exactly one audio stream required"
+    );
+    let stream = audio[0];
+    let codec = stream["codec_name"].as_str().unwrap_or("");
+    ensure!(
+        matches!(codec, "mp3" | "flac"),
+        "Introduction format: MP3 or FLAC required"
+    );
+    let duration = info["format"]["duration"]
+        .as_str()
+        .unwrap_or("0")
+        .parse::<f64>()?;
+    ensure!(
+        duration.is_finite() && duration > 0. && duration <= 120.,
+        "Introduction duration exceeds 120 seconds"
+    );
+    if codec == "flac" {
+        return Ok(input.to_path_buf());
+    }
+    let bytes = fs::read(input)?;
+    let parsed = mp3::scan(&bytes).context("Introduction bitrate: MP3 320 CBR required")?;
+    if parsed.sample_rate == 44100 && parsed.channels == 2 {
+        return Ok(input.to_path_buf());
+    }
+    let output = work.join("normalized.mp3");
+    run(
+        "ffmpeg",
+        &[
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-i",
+            input.to_str().context("UTF-8 path")?,
+            "-map",
+            "0:a:0",
+            "-map_metadata",
+            "0",
+            "-vn",
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "320k",
+            "-ar",
+            "44100",
+            "-ac",
+            "2",
+            "-threads",
+            "1",
+            output.to_str().unwrap(),
+        ],
+    )?;
+    Ok(output)
+}
 pub fn import(db: &Db, input: &Path) -> Result<Track> {
     import_with_metadata(
         db,

@@ -249,7 +249,7 @@ fn image_command(program: &str, args: &[&str]) -> Result<Vec<u8>> {
     ensure!(output.status.success(), "Cover decoder rejected input");
     Ok(output.stdout)
 }
-fn convert_cover(input: &Path, output: &Path) -> Result<()> {
+pub(super) fn convert_cover(input: &Path, output: &Path) -> Result<()> {
     let value: serde_json::Value = serde_json::from_slice(&image_command(
         "ffprobe",
         &[

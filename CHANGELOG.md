@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2 — 2026-12-19
+
+- Edit a folder introduction's title and upload or replace its cover without rewriting audio.
+- Accept valid 320 CBR MP3 introductions at 48 kHz through automatic 44.1 kHz stereo conversion; preserve compatible MP3 bytes and ordinary music import rules.
+- Report specific introduction upload failures while preserving the previous attachment on rejection.
+- See [release notes](docs/RELEASE-0.8.2.md).
+
 ## 0.8.1 — 2026-12-18
 
 - Remove the jingle gain toggle from folder creation.

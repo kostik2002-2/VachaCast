@@ -196,6 +196,46 @@ pub(super) fn intro(c: &Connection, id: &str) -> Result<Option<Track>> {
     Ok(c.query_row("SELECT t.id,t.artist,t.title,t.album,t.art,t.duration,t.path FROM folder_intros i JOIN tracks t ON t.id=i.track_id WHERE i.playlist_id=?1 AND t.enabled=-2",[id],track_row).optional()?)
 }
 impl Db {
+    pub fn edit_introduction(
+        &self,
+        id: &str,
+        revision: i64,
+        expected: &str,
+        title: Option<&str>,
+        art: Option<&str>,
+    ) -> Result<Track> {
+        let mut c = self.connection.lock().unwrap();
+        let tx = c.transaction()?;
+        check_target(&tx, id, revision)?;
+        let mut track = intro(&tx, id)?.ok_or_else(|| anyhow::anyhow!("Introduction missing"))?;
+        ensure!(track.id == expected, "Playlist changed");
+        if let Some(title) = title {
+            let title = title.trim();
+            ensure!(
+                !title.is_empty()
+                    && title.len() <= 512
+                    && title.chars().count() <= 120
+                    && !title.chars().any(char::is_control),
+                "Invalid introduction title"
+            );
+            track.title = title.into();
+        }
+        if let Some(art) = art {
+            track.art = art.into();
+        }
+        tx.execute(
+            "UPDATE tracks SET title=?2,art=?3,metadata_hash=?4 WHERE id=?1 AND enabled=-2",
+            params![
+                track.id,
+                track.title,
+                track.art,
+                track_metadata_hash(&track)
+            ],
+        )?;
+        tx.execute("UPDATE playlists SET revision=revision+1 WHERE id=?1", [id])?;
+        tx.commit()?;
+        Ok(track)
+    }
     pub fn folder_protected(&self, id: &str) -> Result<bool> {
         protected(&self.connection.lock().unwrap(), id)
     }
