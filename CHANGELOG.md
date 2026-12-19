@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.11
+
+- Cache versioned covers and use 128px thumbnails in admin lists. See [release notes](docs/RELEASE-0.8.11.md).
+
 ## 0.8.10
 
 - Start optional metadata lookup during audio preparation for admin uploads. See [release notes](docs/RELEASE-0.8.10.md).
