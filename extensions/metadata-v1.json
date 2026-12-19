@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "endpoint": "https://api.deezer.com/search",
+  "results": "/data",
+  "artist": "/artist/name",
+  "title": "/title",
+  "album": "/album/title",
+  "image": "/album/cover_big",
+  "duration": "/duration",
+  "tolerance": 3,
+  "demote": [
+    "compilation",
+    "greatest hits",
+    "best of",
+    "various artists",
+    "top hits",
+    "essentials",
+    "collection",
+    "сборник",
+    "лучшие песни"
+  ],
+  "separators": [
+    " - ",
+    " – ",
+    " — "
+  ]
+}
