@@ -1,6 +1,6 @@
 [package]
 name = "vachacast-engine"
-version = "0.8.8"
+version = "0.8.9"
 edition = "2024"
 license = "MIT"
 description = "VachaCast radio automation engine"
@@ -29,4 +29,3 @@ tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
 strip = true
 lto = "thin"
 codegen-units = 1
-

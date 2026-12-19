@@ -62,7 +62,7 @@
     const editUrl = '/admin/tracks/' + encodeURIComponent(track.id);
     const row = document.createElement('tr'), name = document.createElement('td');
     const selection = document.createElement('td'); selection.className = 'ps-3 selection-cell';
-    const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.className = 'form-check-input track-select'; checkbox.value = track.id; checkbox.setAttribute('aria-label', 'Выбрать ' + track.artist + ' — ' + track.title);
+    const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.className = 'form-check-input track-select'; checkbox.value = track.id; checkbox.checked = selected.has(track.id); checkbox.setAttribute('aria-label', 'Выбрать ' + track.artist + ' — ' + track.title);
     checkbox.addEventListener('change', () => { if (checkbox.checked) selected.add(track.id); else selected.delete(track.id); selectionControls(); }); selection.append(checkbox);
     const group = document.createElement('div'); group.className = 'd-flex align-items-center gap-3';
     const cover = document.createElement('img'); cover.className = 'track-cover'; cover.alt = ''; cover.loading = 'lazy';
@@ -146,19 +146,64 @@
     $('playlist-menu-toggle').classList.toggle('active', filter !== 'all' && filter !== 'unassigned' && filter !== 'duplicates');
     $('current-playlist').textContent = filter === 'all' ? 'Все треки' : filter === 'unassigned' ? 'Не назначены' : filter === 'duplicates' ? 'Дубликаты' : playlists.find(p => p.id === filter)?.name || 'Плейлист';
   }
+  function updateStats(stats) {
+    $('library-count').textContent = `Треков:\u00a0${stats.tracks}, исполнителей:\u00a0${stats.artists}, альбомов:\u00a0${stats.albums}`;
+  }
+  function followAutofill(controller, url, delay = 1000) {
+    const signal = controller.signal;
+    if (signal.aborted || !csrf) return;
+    setTimeout(async () => {
+      if (signal.aborted || !csrf) return;
+      if (document.hidden || playlistBusy || uploading) {
+        followAutofill(controller, url);
+        return;
+      }
+      try {
+        const data = await request(url, {signal});
+        if (signal.aborted || !csrf) return;
+        if (playlistBusy || uploading) {
+          followAutofill(controller, url);
+          return;
+        }
+        const rows = $('tracks');
+        const reordered = visibleTracks.length !== data.items.length ||
+          data.items.some((track, i) => track.id !== visibleTracks[i].id);
+        if (reordered) {
+          const ids = new Set(data.items.map(t => t.id));
+          for (const id of selected) if (!ids.has(id)) selected.delete(id);
+          visibleTracks = data.items;
+          rows.replaceChildren(...visibleTracks.map(trackRow));
+          selectionControls();
+        } else {
+          data.items.forEach((fresh, index) => {
+            const track = visibleTracks[index];
+            if (['artist','title','album','art'].some(k => track[k] !== fresh[k])) {
+              visibleTracks[index] = fresh;
+              rows.children[index].replaceWith(trackRow(fresh));
+            }
+          });
+        }
+        updateStats(data.media_stats);
+        if (data.autofill_pending) followAutofill(controller, url, Math.min(delay + 500, 3000));
+      } catch (error) {
+        if (error.name !== 'AbortError' && delay < 8000) followAutofill(controller, url, delay * 2);
+      }
+    }, delay);
+  }
   async function library() {
     libraryRequest?.abort(); const controller = new AbortController(); libraryRequest = controller;
     selected.clear(); libraryLoading = true; selectionControls();
     try {
-      const data = await request(`/admin/api/library?${new URLSearchParams({search: $('search').value.trim(), page: String(page), playlist: filter})}`, {signal: controller.signal});
+      const url = `/admin/api/library?${new URLSearchParams({search: $('search').value.trim(), page: String(page), playlist: filter})}`;
+      const data = await request(url, {signal: controller.signal});
       if (controller.signal.aborted) return;
       total = data.total; pageSize = data.page_size;
       const lastPage = Math.max(0, Math.ceil(total / pageSize) - 1);
       if (page > lastPage) { page = lastPage; await library(); return; }
       playlistOptions(data);
       visibleTracks = data.items; total = data.total; pageSize = data.page_size; $('tracks').replaceChildren(...data.items.map(trackRow));
-      const stats = data.media_stats;
-      $('library-count').textContent = `Треков:\u00a0${stats.tracks}, исполнителей:\u00a0${stats.artists}, альбомов:\u00a0${stats.albums}`;
+      updateStats(data.media_stats);
+      if (data.autofill_pending) followAutofill(controller, url);
       $('track-count').textContent = '(' + total + ')';
       $('empty').textContent = $('search').value.trim() ? 'По этому запросу ничего не найдено.' : filter === 'unassigned' ? 'Неназначенных треков нет.' : filter === 'duplicates' ? 'Дубликатов нет.' : filter !== 'all' ? 'Плейлист пока пуст. Выберите треки в библиотеке и перенесите их сюда.' : 'В библиотеке пока нет треков. Загрузите первый файл.';
       $('empty').hidden = data.items.length !== 0;
@@ -649,4 +694,3 @@
     loginView(); if (!error.message.includes('Войдите')) { $('login-error').textContent = error.message; $('login-error').hidden = false; }
   });
 })();
-

@@ -385,6 +385,7 @@ async fn library(
     if query.search.len() > 1024 || query.page > 1_000_000 || query.playlist.len() > 64 {
         return error(StatusCode::BAD_REQUEST, "query", "Слишком длинный запрос");
     }
+    let autofill_pending = autofill::pending();
     let tracks: Vec<crate::db::LibraryTrack> = match app.db.playlist_library(&query.playlist) {
         Ok(tracks) => tracks,
         Err(e) if e.to_string().contains("Playlist missing") => {
@@ -439,7 +440,7 @@ async fn library(
             );
         }
     };
-    Json(json!({"items":items,"total":total,"page":query.page,"page_size":LIBRARY_PAGE_SIZE,"playlists":playlists,"catalog_total":catalog_total,"unassigned":unassigned,"media_stats":media_stats})).into_response()
+    Json(json!({"autofill_pending":autofill_pending,"items":items,"total":total,"page":query.page,"page_size":LIBRARY_PAGE_SIZE,"playlists":playlists,"catalog_total":catalog_total,"unassigned":unassigned,"media_stats":media_stats})).into_response()
 }
 async fn job(
     State(app): State<App>,

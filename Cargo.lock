@@ -673,7 +673,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "vachacast-engine"
-version = "0.8.8"
+version = "0.8.9"
 dependencies = [
  "anyhow",
  "axum",
@@ -1511,4 +1511,3 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
-

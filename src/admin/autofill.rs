@@ -203,6 +203,19 @@ fn cover(folder: &Path, bytes: &[u8]) -> Result<PathBuf> {
     library::convert_cover(&input, &output)?;
     Ok(output)
 }
+// A snapshot taken before the library query prevents losing a completion
+// between reading a track and serializing its old metadata.
+static PENDING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub(super) fn pending() -> bool {
+    PENDING.load(std::sync::atomic::Ordering::Acquire) != 0
+}
+struct Pending;
+impl Drop for Pending {
+    fn drop(&mut self) {
+        PENDING.fetch_sub(1, std::sync::atomic::Ordering::Release);
+    }
+}
+
 pub(super) fn enqueue(app: App, mut track: Track, name: String) {
     let Ok(Some((rules, true))) = installed(&app) else {
         return;
@@ -214,7 +227,10 @@ pub(super) fn enqueue(app: App, mut track: Track, name: String) {
     {
         return;
     }
+    PENDING.fetch_add(1, std::sync::atomic::Ordering::Release);
+    let pending = Pending;
     tokio::spawn(async move {
+        let _pending = pending;
         let Ok(_worker) = WORKERS.acquire().await else {
             return;
         };
