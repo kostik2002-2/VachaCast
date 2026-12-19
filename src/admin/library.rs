@@ -446,8 +446,93 @@ async fn remove_cover(
         ),
     }
 }
+// The source URL changes on replacement. Limit the in-memory cache to
+// 256 images of at most 32 KiB and serialize cold conversions.
+type Thumbnails = VecDeque<(String, bytes::Bytes)>;
+static THUMBNAILS: tokio::sync::Mutex<Thumbnails> = tokio::sync::Mutex::const_new(VecDeque::new());
+
+fn thumbnail_response(data: bytes::Bytes) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, "image/webp"),
+            (
+                header::CACHE_CONTROL,
+                "private, max-age=31536000, immutable",
+            ),
+        ],
+        data,
+    )
+        .into_response()
+}
+
+async fn thumbnail(
+    State(app): State<App>,
+    RoutePath(name): RoutePath<String>,
+    headers: HeaderMap,
+) -> Response {
+    if let Some(r) = guard(&app, &headers, false) {
+        return r;
+    }
+    if !name.strip_suffix(".webp").is_some_and(valid_id) {
+        return missing();
+    }
+    let input = app.config.root.join("covers").join(&name);
+    if !tokio::fs::try_exists(&input).await.unwrap_or(false) {
+        return missing();
+    }
+    let mut cache = THUMBNAILS.lock().await;
+    if let Some((_, data)) = cache.iter().find(|(key, _)| key == &name) {
+        return thumbnail_response(data.clone());
+    }
+    let converted = tokio::task::spawn_blocking(move || {
+        image_command(
+            "ffmpeg",
+            &[
+                "-nostdin",
+                "-v",
+                "error",
+                "-threads",
+                "1",
+                "-i",
+                input
+                    .to_str()
+                    .ok_or_else(|| anyhow::anyhow!("cover path"))?,
+                "-frames:v",
+                "1",
+                "-filter_threads",
+                "1",
+                "-vf",
+                "scale=128:128",
+                "-c:v",
+                "libwebp",
+                "-quality",
+                "76",
+                "-threads",
+                "1",
+                "-f",
+                "image2pipe",
+                "pipe:1",
+            ],
+        )
+    })
+    .await;
+    if let Ok(Ok(data)) = converted
+        && !data.is_empty()
+        && data.len() <= 32768
+    {
+        let data = bytes::Bytes::from(data);
+        if cache.len() >= 256 {
+            cache.pop_front();
+        }
+        cache.push_back((name, data.clone()));
+        return thumbnail_response(data);
+    }
+    axum::response::Redirect::temporary(&format!("/covers/{name}")).into_response()
+}
+
 pub(super) fn routes() -> Router<App> {
     Router::new()
+        .route("/admin/thumbs/v1/{name}", get(thumbnail))
         .route("/admin/tracks/{id}", get(editor))
         .route("/admin/api/tracks/{id}", get(detail).post(save))
         .route("/admin/api/tracks/{id}/audio", get(preview))

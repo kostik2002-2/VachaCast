@@ -23,7 +23,9 @@
   function trackRow(entry) {
     const row = document.createElement('li'); row.className = 'air-track-item';
     row.dataset.trackId = entry.track.id; row.dataset.reason = entry.reason;
-    const img = document.createElement('img'); img.className = 'air-track-cover'; img.src = cover(entry.track); img.alt = ''; img.loading = 'lazy';
+    const img = document.createElement('img'); img.className = 'air-track-cover'; img.alt = ''; img.loading = 'lazy'; img.fetchPriority = 'low';
+    const art = cover(entry.track);
+    img.src = art.endsWith('.webp') ? art.replace('/covers/', '/admin/thumbs/v1/') : art;
     const details = document.createElement('div'); details.className = 'air-track-details';
     const title = document.createElement('p'); title.className = 'air-track-title'; title.textContent = entry.track.title;
     const artist = document.createElement('p'); artist.className = 'air-track-artist'; artist.textContent = entry.track.artist;

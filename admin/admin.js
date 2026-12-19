@@ -66,7 +66,8 @@
     checkbox.addEventListener('change', () => { if (checkbox.checked) selected.add(track.id); else selected.delete(track.id); selectionControls(); }); selection.append(checkbox);
     const group = document.createElement('div'); group.className = 'd-flex align-items-center gap-3';
     const cover = document.createElement('img'); cover.className = 'track-cover'; cover.alt = ''; cover.loading = 'lazy';
-    cover.src = /^\/covers\/[a-f0-9]{64}\.webp$/.test(track.art) ? track.art : '/covers/fallback.svg';
+    cover.fetchPriority = 'low';
+    cover.src = /^\/covers\/[a-f0-9]{64}\.webp$/.test(track.art) ? track.art.replace('/covers/', '/admin/thumbs/v1/') : '/covers/fallback.svg';
     const coverLink = document.createElement('a'); coverLink.className = 'track-cover-link'; coverLink.href = editUrl; coverLink.setAttribute('aria-label', 'Открыть редактор обложки: ' + track.title); coverLink.append(cover);
     const details = document.createElement('div'); details.className = 'track-description';
     const title = document.createElement('a'); title.className = 'track-name track-title-link'; title.href = editUrl; title.textContent = track.title;

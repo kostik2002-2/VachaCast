@@ -40,6 +40,23 @@ use tokio::{
 };
 use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
+async fn cache_cover(request: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let versioned = request
+        .uri()
+        .path()
+        .strip_prefix("/covers/")
+        .and_then(|name| name.strip_suffix(".webp"))
+        .is_some_and(|id| id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit()));
+    let mut response = next.run(request).await;
+    if versioned && response.status() == StatusCode::OK {
+        response.headers_mut().insert(
+            axum::http::header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=31536000, immutable"),
+        );
+    }
+    response
+}
+
 fn now() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -701,7 +718,11 @@ async fn main() -> Result<()> {
         .route("/listen/pomexa/radio.mp3", get(radio::public_stream))
         .route("/radio/hls/{name}", get(radio::hls))
         .nest_service("/hls", ServeDir::new(config.root.join("hls")))
-        .nest_service("/covers", ServeDir::new(config.root.join("covers")))
+        .merge(
+            Router::new()
+                .nest_service("/covers", ServeDir::new(config.root.join("covers")))
+                .layer(axum::middleware::from_fn(cache_cover)),
+        )
         .nest_service(
             "/api/station/vachacast/art",
             ServeDir::new(config.root.join("covers")),
