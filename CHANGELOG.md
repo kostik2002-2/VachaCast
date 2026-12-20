@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.13
+
+- Add optional fingerprint lookup, durable retries and guidance for incomplete metadata. See [release notes](docs/RELEASE-0.8.13.md).
+
 ## 0.8.12
 
 - Keep the playlist settings scrollbar inside the form. See [release notes](docs/RELEASE-0.8.12.md).
