@@ -158,7 +158,9 @@ pub fn import_with_metadata(
     retain_failed: bool,
     source_filename: Option<&str>,
 ) -> Result<Track> {
-    import_with_probe(db, input, metadata, retain_failed, source_filename, |_| {})
+    import_with_probe(db, input, metadata, retain_failed, source_filename, |_| {
+        false
+    })
 }
 pub fn import_with_probe(
     db: &Db,
@@ -166,7 +168,7 @@ pub fn import_with_probe(
     metadata: &Metadata,
     retain_failed: bool,
     source_filename: Option<&str>,
-    on_probe: impl FnOnce(&Track),
+    on_probe: impl FnOnce(&Track) -> bool,
 ) -> Result<Track> {
     metadata.validate()?;
     let source_filename = source_filename.map(normalize_filename).transpose()?;
@@ -215,7 +217,7 @@ fn do_import(
     job: &Path,
     metadata: &Metadata,
     source_filename: Option<&str>,
-    on_probe: impl FnOnce(&Track),
+    on_probe: impl FnOnce(&Track) -> bool,
 ) -> Result<Track> {
     let info = probe(original)?;
     let streams = info["streams"].as_array().context("No streams")?;
@@ -293,7 +295,7 @@ fn do_import(
         duration,
         path,
     };
-    on_probe(&t);
+    let queued = on_probe(&t);
     let id = &t.id;
     let src = original.to_str().context("UTF-8 path")?;
     run(
@@ -431,11 +433,21 @@ fn do_import(
     fs::rename(&ready, &target)?;
     fs::File::open(db.root.join("library"))?.sync_all()?;
     fs::File::open(&db.root)?.sync_all()?;
-    let saved = match source_filename {
-        Some(filename) => {
-            db.add_with_source(&t, &audio_hash, &track_metadata_hash(&t), Some(filename))
+    let saved = if queued {
+        db.add_import(
+            &t,
+            &audio_hash,
+            &track_metadata_hash(&t),
+            source_filename,
+            true,
+        )
+    } else {
+        match source_filename {
+            Some(filename) => {
+                db.add_with_source(&t, &audio_hash, &track_metadata_hash(&t), Some(filename))
+            }
+            None => db.add(&t, &audio_hash, &track_metadata_hash(&t)),
         }
-        None => db.add(&t, &audio_hash, &track_metadata_hash(&t)),
     };
     if let Err(e) = saved {
         fs::remove_file(&target)?;

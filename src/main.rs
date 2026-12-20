@@ -701,6 +701,7 @@ async fn main() -> Result<()> {
             .build()?,
         config: config.clone(),
     };
+    tokio::spawn(admin::autofill::retry(app.clone()));
     let router = Router::new()
         .merge(admin::routes())
         .route("/api/nowplaying", get(nowplaying))

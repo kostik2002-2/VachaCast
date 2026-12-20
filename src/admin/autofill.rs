@@ -2,7 +2,7 @@
 use super::*;
 use rusqlite::OptionalExtension;
 use serde_json::Value;
-use std::{fs, path::Path, process::Command};
+use std::{fs, io::Write, path::Path, process::Command};
 
 const PACKAGE: &str = "https://api.cinemaprompt.ru/v1/module";
 const HASH: &str = "6cbbfc2a03195887023e5a21188e6abb09154913492c3c3a0f61b9aa37c7217e";
@@ -37,9 +37,25 @@ fn fetch(url: &str, query: Option<&str>, limit: usize) -> Result<Vec<u8>> {
         &limit.to_string(),
     ]);
     if let Some(q) = query {
-        cmd.args(["-H", "Content-Type: application/json", "--data-binary", q]);
+        cmd.args([
+            "-H",
+            "Content-Type: application/json",
+            "--data-binary",
+            "@-",
+        ]);
+        ensure!(q.len() <= 8192, "Query too large");
     }
-    let out = cmd.arg(url).output()?;
+    let mut child = cmd
+        .arg(url)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()?;
+    if let Some(mut stdin) = child.stdin.take()
+        && let Some(q) = query
+    {
+        let _ = stdin.write_all(q.as_bytes());
+    }
+    let out = child.wait_with_output()?;
     ensure!(
         out.status.success() && out.stdout.len() <= limit,
         "Catalogue download failed"
@@ -62,7 +78,7 @@ fn installed(app: &App) -> Result<Option<(Rules, bool)>> {
 }
 fn state(app: &App) -> Response {
     match installed(app) {
-        Ok(row) => Json(json!({"installed":row.is_some(),"enabled":row.is_some_and(|(_,on)|on)}))
+        Ok(row) => Json(json!({"link":auth(app).0,"installed":row.is_some(),"enabled":row.is_some_and(|(_,on)|on)}))
             .into_response(),
         Err(_) => failure(),
     }
@@ -124,7 +140,9 @@ async fn change(
     }
 }
 pub(super) fn routes() -> Router<App> {
-    Router::new().route("/admin/api/autofill", get(get_state).post(change))
+    Router::new()
+        .route("/admin/api/autofill/link", post(link))
+        .route("/admin/api/autofill", get(get_state).post(change))
 }
 fn missing(s: &str) -> bool {
     s.trim().is_empty() || s == "Без названия"
@@ -158,21 +176,50 @@ impl Rules {
         }
         Some((artist.into(), title.into()))
     }
-    fn lookup(&self, t: &mut Track, name: &str) -> Result<Option<Vec<u8>>> {
-        let Some((artist, title)) = self.terms(t, name) else {
+    fn lookup(
+        &self,
+        t: &mut Track,
+        name: &str,
+        app: &App,
+        input: Option<fs::File>,
+    ) -> Result<Option<Vec<u8>>> {
+        let (artist, title) = self.terms(t, name).unwrap_or_default();
+        let fp = input.and_then(|f| fingerprint(f).ok()).unwrap_or_default();
+        if fp.is_empty() && artist.is_empty() {
             return Ok(None);
-        };
-        let query = json!({"artist":artist,"title":title,"duration":t.duration.round() as u64,
- "album":if missing(&t.album){""}else{&t.album},"cover":t.art=="/covers/fallback.svg"})
-        .to_string();
-        let hit: Value =
-            serde_json::from_slice(&fetch(&self.endpoint, Some(&query), 3 * 1024 * 1024)?)?;
+        }
+        let (state, credential) = auth(app);
+        ensure!(
+            state != "required" && state != "pending",
+            "Connection required"
+        );
+        let mut query = json!({"artist":artist,"title":title,"duration":(t.duration.round() as u64).max(1),
+        "album":if missing(&t.album){""}else{&t.album},"cover":t.art=="/covers/fallback.svg","fingerprint":fp,"token":credential,
+        "artist_tag":!missing(&t.artist),"title_tag":!missing(&t.title)});
+        if query.to_string().len() > 8192 {
+            query["artist"] = json!("");
+            query["title"] = json!("");
+            query["album"] = json!("");
+        }
+        let hit: Value = serde_json::from_slice(&fetch(
+            &self.endpoint,
+            Some(&query.to_string()),
+            3 * 1024 * 1024,
+        )?)?;
+        if hit["authorization"] == true {
+            app.db.connection.lock().unwrap().execute(
+                "INSERT OR REPLACE INTO metadata_link VALUES(1,'required','')",
+                [],
+            )?;
+            anyhow::bail!("Connection required")
+        }
         if hit.is_null() {
             return Ok(None);
         }
         let field = |k: &str| hit[k].as_str().unwrap_or("").trim().to_owned();
         ensure!(
-            key(&field("artist")) == key(&artist) && key(&field("title")) == key(&title),
+            (hit["recognized"] == true && !fp.is_empty())
+                || (key(&field("artist")) == key(&artist) && key(&field("title")) == key(&title)),
             "Unexpected result"
         );
         for (value, k) in [
@@ -227,7 +274,7 @@ pub(super) struct Search {
     _pending: Pending,
 }
 
-pub(super) fn start(app: &App, track: &Track, name: &str) -> Option<Search> {
+pub(super) fn start(app: &App, track: &Track, name: &str, path: &Path) -> Option<Search> {
     let (rules, true) = installed(app).ok()?? else {
         return None;
     };
@@ -238,7 +285,7 @@ pub(super) fn start(app: &App, track: &Track, name: &str) -> Option<Search> {
     {
         return None;
     }
-    rules.terms(track, name)?;
+    let input = fs::File::open(path).ok();
     let (sender, result) = tokio::sync::oneshot::channel();
     let mut track = track.clone();
     let name = name.to_owned();
@@ -254,10 +301,11 @@ pub(super) fn start(app: &App, track: &Track, name: &str) -> Option<Search> {
         let folder = app.config.root.join("admin-cover").join(token());
         let work = tokio::task::spawn_blocking(move || -> Result<Match> {
             let staging = Staging(folder.clone());
-            let bytes = rules.lookup(&mut track, &name)?;
+            let bytes = rules.lookup(&mut track, &name, &app, input)?;
             let image = bytes
                 .filter(|_| track.art == "/covers/fallback.svg")
-                .and_then(|u| cover(&folder, &u).ok());
+                .map(|u| cover(&folder, &u))
+                .transpose()?;
             Ok(Match {
                 metadata: track,
                 image,
@@ -292,10 +340,12 @@ impl Search {
                     if let Ok(found) = self.result.await {
                         let _guard = app.library_gate.lock().await;
                         found.apply(&app, &mut track);
+                    } else {
+                        defer(&app, &track.id)
                     }
                 });
             }
-            Err(TryRecvError::Closed) => {}
+            Err(TryRecvError::Closed) => defer(app, &track.id),
         }
     }
 }
@@ -306,7 +356,7 @@ impl Match {
         if !matches!(installed(app), Ok(Some((_, true))))
             || !matches!(app.db.catalog_track(&track.id),Ok(Some(ref current)) if library::revision(current)==expected)
         {
-            return;
+            return defer(app, &track.id);
         }
         let mut updated = self.metadata;
         updated.duration = track.duration;
@@ -319,16 +369,185 @@ impl Match {
                 }
                 Ok(format!("/covers/{hash}.webp"))
             };
-            if let Ok(art) = save() {
-                updated.art = art
+            match save() {
+                Ok(art) => updated.art = art,
+                Err(_) => return defer(app, &track.id),
             }
         }
         if library::revision(&updated) != expected {
             if app.db.edit_track(&updated).is_ok() {
                 *track = updated
             } else {
-                tracing::warn!(event = "autofill_save_failed")
+                return defer(app, &track.id);
             }
         }
+        done(app, &track.id);
     }
+}
+fn defer(app: &App, id: &str) {
+    let _=app.db.connection.lock().unwrap().execute("UPDATE metadata_queue SET due=unixepoch()+min(900,15*(1<<min(6,attempts))),attempts=attempts+1 WHERE track_id=?1",[id]);
+}
+fn done(app: &App, id: &str) {
+    let _ = app
+        .db
+        .connection
+        .lock()
+        .unwrap()
+        .execute("DELETE FROM metadata_queue WHERE track_id=?1", [id]);
+}
+pub(super) fn status(app: &App, id: Option<&str>) -> Value {
+    let db = app.db.connection.lock().unwrap();
+    let (count,waiting):(i64,i64)=db.query_row("SELECT count(*),coalesce(sum(attempts>0),0) FROM metadata_queue WHERE (?1 IS NULL OR track_id=?1) AND EXISTS(SELECT 1 FROM metadata_extension WHERE enabled=1)",[id],|r|Ok((r.get(0)?,r.get(1)?))).unwrap_or_default();
+    drop(db);
+    json!({"pending":count,"waiting":waiting,"link":auth(app).0})
+}
+pub(crate) async fn retry(app: App) {
+    let _ = app.db.connection.lock().unwrap().execute(
+        "UPDATE metadata_queue SET due=unixepoch() WHERE attempts=0",
+        [],
+    );
+    loop {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let id:Option<String>=app.db.connection.lock().unwrap().query_row("SELECT track_id FROM metadata_queue WHERE due<=unixepoch() AND EXISTS(SELECT 1 FROM metadata_extension WHERE enabled=1) ORDER BY due LIMIT 1",[],|r|r.get(0)).ok();
+        let Some(id) = id else { continue };
+        if auth(&app).0 == "required" || auth(&app).0 == "pending" {
+            continue;
+        }
+        let mut track = match app.db.catalog_track(&id) {
+            Ok(Some(t)) => t,
+            Ok(None) => {
+                done(&app, &id);
+                continue;
+            }
+            Err(_) => {
+                defer(&app, &id);
+                continue;
+            }
+        };
+        let name = app
+            .db
+            .source_filename(&id)
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "upload.mp3".into());
+        let path = app.config.root.join(&track.path);
+        if let Some(search) = start(&app, &track, &name, &path) {
+            let _guard = search._pending;
+            let result = search.result.await;
+            let _lock = app.library_gate.lock().await;
+            match result {
+                Ok(found) => found.apply(&app, &mut track),
+                Err(_) => defer(&app, &id),
+            }
+        } else if matches!(installed(&app), Ok(Some((_, true)))) {
+            done(&app, &id)
+        }
+    }
+}
+const LINK: &str = "https://api.cinemaprompt.ru/v1/link";
+
+fn auth(app: &App) -> (String, String) {
+    app.db
+        .connection
+        .lock()
+        .unwrap()
+        .query_row(
+            "SELECT state,credential FROM metadata_link WHERE id=1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap_or_default()
+}
+async fn link(State(app): State<App>, headers: HeaderMap, Json(action): Json<String>) -> Response {
+    if let Some(r) = library::guard(&app, &headers, true) {
+        return r;
+    }
+    let Ok(_permit) = INSTALL.try_acquire() else {
+        return library::busy();
+    };
+    let (state, credential) = auth(&app);
+    if !matches!(installed(&app), Ok(Some((_, true))))
+        || !matches!(
+            (action.as_str(), state.as_str()),
+            ("start", "required") | ("status", "pending")
+        )
+    {
+        return failure();
+    }
+    let q = json!({"action":action,"token":credential}).to_string();
+    let Ok(Ok(reply)) = tokio::task::spawn_blocking(move || -> Result<Value> {
+        Ok(serde_json::from_slice(&fetch(LINK, Some(&q), 8192)?)?)
+    })
+    .await
+    else {
+        return failure();
+    };
+    let (status, secret, url) = if action == "start" {
+        let Some(token) = reply["token"].as_str() else {
+            return failure();
+        };
+        let Some(url) = reply["url"].as_str().filter(|u| u.starts_with("https://")) else {
+            return failure();
+        };
+        ("pending", token, url)
+    } else {
+        match reply["state"].as_str() {
+            Some("approved") => ("approved", credential.as_str(), ""),
+            Some("pending") => ("pending", credential.as_str(), ""),
+            _ => ("required", "", ""),
+        }
+    };
+    let db = app.db.connection.lock().unwrap();
+    if db
+        .execute(
+            "INSERT OR REPLACE INTO metadata_link VALUES(1,?1,?2)",
+            [status, secret],
+        )
+        .is_err()
+    {
+        return failure();
+    }
+    if status == "approved" {
+        let _ = db.execute(
+            "UPDATE metadata_queue SET due=unixepoch() WHERE attempts>0",
+            [],
+        );
+    }
+    Json(json!({"link":status,"url":url})).into_response()
+}
+fn fingerprint(input: fs::File) -> Result<String> {
+    let out = Command::new("timeout")
+        .args([
+            "--kill-after=2",
+            "25",
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-protocol_whitelist",
+            "pipe",
+            "-format_whitelist",
+            "mp3,flac",
+            "-threads",
+            "1",
+            "-i",
+            "pipe:0",
+            "-map",
+            "0:a:0",
+            "-t",
+            "120",
+            "-ar",
+            "11025",
+            "-ac",
+            "1",
+            "-f",
+            "chromaprint",
+            "-fp_format",
+            "base64",
+            "pipe:1",
+        ])
+        .stdin(input)
+        .output()?;
+    ensure!(out.status.success(), "Fingerprint generation failed");
+    Ok(String::from_utf8(out.stdout)?.trim().to_owned())
 }

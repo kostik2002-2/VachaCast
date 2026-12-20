@@ -150,6 +150,23 @@
   function updateStats(stats) {
     $('library-count').textContent = `Треков:\u00a0${stats.tracks}, исполнителей:\u00a0${stats.artists}, альбомов:\u00a0${stats.albums}`;
   }
+  let recognitionTimer;
+  function showRecognition(data,completed=''){
+    const el=$('recognition-status'), q=data.recognition;
+    clearTimeout(recognitionTimer);
+    const needsLink=['pending','required'].includes(q?.link);
+    if(q?.pending && needsLink){
+      el.textContent='Файлы сохранены. Для распознавания откройте «Настройки» → «Автозаполнение треков» и подтвердите подключение.';
+    }else if(q?.waiting){
+      el.textContent='Сервис определения треков сейчас недоступен. '+(q.waiting===1?'Файл сохранён.':'Файлы сохранены. В очереди: '+q.waiting+'.')+' Когда связь восстановится, найденные теги и обложки добавятся автоматически.';
+    }else if(completed){
+      el.textContent='Добавлены метаданные: '+completed;
+      recognitionTimer=setTimeout(()=>{el.hidden=true;},5000);
+    }else if(q?.pending){
+      el.textContent='Определяем треки…';
+    }else{el.hidden=true;return;}
+    el.hidden=false;
+  }
   function followAutofill(controller, url, delay = 1000) {
     const signal = controller.signal;
     if (signal.aborted || !csrf) return;
@@ -166,6 +183,11 @@
           followAutofill(controller, url);
           return;
         }
+        const changed=data.items.filter(t=>{
+          const old=visibleTracks.find(v=>v.id===t.id);
+          return old && ['artist','title','album','art'].some(k=>old[k]!==t[k]);
+        });
+        showRecognition(data,changed.map(t=>t.artist+' — '+t.title).join(', '));
         const rows = $('tracks');
         const reordered = visibleTracks.length !== data.items.length ||
           data.items.some((track, i) => track.id !== visibleTracks[i].id);
@@ -185,9 +207,9 @@
           });
         }
         updateStats(data.media_stats);
-        if (data.autofill_pending) followAutofill(controller, url, Math.min(delay + 500, 3000));
+        if (data.autofill_pending) followAutofill(controller, url, data.recognition?.waiting ? 10000 : Math.min(delay + 500, 3000));
       } catch (error) {
-        if (error.name !== 'AbortError' && delay < 8000) followAutofill(controller, url, delay * 2);
+        if (error.name !== 'AbortError' && csrf) followAutofill(controller, url, Math.min(delay * 2,15000));
       }
     }, delay);
   }
@@ -204,6 +226,7 @@
       playlistOptions(data);
       visibleTracks = data.items; total = data.total; pageSize = data.page_size; $('tracks').replaceChildren(...data.items.map(trackRow));
       updateStats(data.media_stats);
+      showRecognition(data);
       if (data.autofill_pending) followAutofill(controller, url);
       $('track-count').textContent = '(' + total + ')';
       $('empty').textContent = $('search').value.trim() ? 'По этому запросу ничего не найдено.' : filter === 'unassigned' ? 'Неназначенных треков нет.' : filter === 'duplicates' ? 'Дубликатов нет.' : filter !== 'all' ? 'Плейлист пока пуст. Выберите треки в библиотеке и перенесите их сюда.' : 'В библиотеке пока нет треков. Загрузите первый файл.';

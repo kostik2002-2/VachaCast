@@ -82,6 +82,24 @@
     $('transition-seconds').disabled = !transitionLoaded || !processing || smart;
     $('transition-mode').textContent = !processing ? 'Без обработки и наложения. Настройки переходов сохранены.' : smart ? 'Наложение около 0,65 секунды, при тихом затухании — до 3 секунд. На коротких треках сокращается.' : 'Длительность задаётся вручную.';
   }
+  function renderLink(state,enabled=true){
+    $('recognize-link').hidden=!enabled||!['pending','required'].includes(state);
+    $('recognize-connect').textContent=state==='pending'?'Проверить подключение':'Подтвердить подключение';
+    $('recognize-connect').dataset.action=state==='pending'?'status':'start';
+  }
+  if(isSettings)$('recognize-connect').onclick=async e=>{
+    const button=e.currentTarget;
+    button.disabled=true;
+    try{
+      const data=await(await request('/admin/api/autofill/link',{method:'POST',headers:headers(),body:JSON.stringify(button.dataset.action)})).json();
+      renderLink(data.link);
+      const a=$('recognize-url');
+      if(data.url){a.href=data.url;a.hidden=false;}
+      if(data.link!=='pending')a.hidden=true;
+      message('fill-status',data.link==='approved'?'Подключение подтверждено.':data.link==='pending'?'Подтвердите доступ по ссылке и нажмите «Проверить подключение».':'Запросите новую ссылку.');
+    }catch{message('fill-status','Повторите попытку позже.',true);}
+    finally{button.disabled=false;}
+  };
   let fillPending=false,fillTimer;
   async function autofill(action){
     if(fillPending)return;
@@ -95,6 +113,7 @@
       const options=action?{method:'POST',headers:headers(),body:JSON.stringify(action)}:{};
       const value=await(await request('/admin/api/autofill',options)).json();
       button.hidden=value.installed;
+      renderLink(value.link,value.enabled);
       $('fill-control').hidden=!value.installed;
       toggle.checked=value.enabled;
       if(action){
@@ -214,4 +233,3 @@
   document.addEventListener('vachacast-session-restored',event=>{csrf=event.detail.csrf;if(!dirty&&!transitionDirty&&!playbackDirty)void boot(true);});
   void boot();
 })();
-

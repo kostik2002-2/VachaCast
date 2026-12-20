@@ -88,7 +88,7 @@ async fn detail(
     match find(&app, &id) {
         Some(track) => match app.db.source_filename(&track.id) {
             Ok(filename) => {
-                Json(json!({"track":track,"revision":revision(&track),"source_filename":filename}))
+                Json(json!({"track":track,"revision":revision(&track),"source_filename":filename,"recognition":autofill::status(&app,Some(&track.id))}))
                     .into_response()
             }
             Err(_) => error(

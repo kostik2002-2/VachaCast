@@ -14,7 +14,30 @@
     if (!response.ok) throw new Error(value.message || 'Не удалось выполнить действие. Проверьте трек перед повтором.');
     return value;
   }
+  let poll;
+  function inform(value){
+    const t=value.track, q=value.recognition;
+    const missing=[['artist','исполнитель'],['title','название'],['album','альбом']].filter(([k])=>!t[k]?.trim()||t[k]==='Без названия').map(([,label])=>label);
+    if(t.art==='/covers/fallback.svg')missing.push('обложка');
+    const el=$('recognition-info');
+    el.hidden=!missing.length;
+    if(!missing.length)return;
+    const hint='Не заполнено: '+missing.join(', ')+'. Можно дополнить вручную.';
+    el.textContent=!q?.pending?hint:['pending','required'].includes(q.link)?'Подтвердите подключение в настройках автозаполнения. '+hint:q.waiting?'Сервис определения треков сейчас недоступен. Файл сохранён. Когда связь восстановится, найденные данные добавятся автоматически. '+hint:'Идёт распознавание. '+hint;
+    if(q?.pending){
+      clearTimeout(poll);
+      poll=setTimeout(async()=>{
+        if(dirty||saving||document.hidden){inform(value);return;}
+        const previous=revision;
+        try{
+          const next=await request(base);
+          if(!dirty&&!saving&&previous===revision)apply(next);
+        }catch{inform(value);}
+      },q.waiting?12000:3000);
+    }
+  }
   function apply(value, metadata = true) {
+    inform(value);
     revision = value.revision;
     if ('source_filename' in value) $('source-filename').textContent = value.source_filename || 'Имя исходного файла не сохранено';
     if (metadata) {

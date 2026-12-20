@@ -153,6 +153,10 @@ impl Db {
         }
         // Additive extension: older schema-10 engines can still open the database.
         c.execute_batch("BEGIN IMMEDIATE;
+            CREATE TABLE IF NOT EXISTS metadata_link(id INTEGER PRIMARY KEY CHECK(id=1),state TEXT NOT NULL,credential TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS metadata_queue(track_id TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,attempts INTEGER NOT NULL DEFAULT 0,due INTEGER NOT NULL);
+            CREATE INDEX IF NOT EXISTS metadata_due ON metadata_queue(due);
+            CREATE TRIGGER IF NOT EXISTS metadata_cancel AFTER UPDATE OF enabled ON tracks WHEN NEW.enabled<0 BEGIN DELETE FROM metadata_queue WHERE track_id=NEW.id; END;
             CREATE TABLE IF NOT EXISTS metadata_extension(id INTEGER PRIMARY KEY CHECK(id=1),package BLOB NOT NULL,enabled INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS smart_transitions(id INTEGER PRIMARY KEY CHECK(id=1));
             CREATE TABLE IF NOT EXISTS audio_bypass(id INTEGER PRIMARY KEY CHECK(id=1));
@@ -227,6 +231,16 @@ impl Db {
         meta_hash: &str,
         source_filename: Option<&str>,
     ) -> Result<()> {
+        self.add_import(t, audio_hash, meta_hash, source_filename, false)
+    }
+    pub fn add_import(
+        &self,
+        t: &Track,
+        audio_hash: &str,
+        meta_hash: &str,
+        source_filename: Option<&str>,
+        queued: bool,
+    ) -> Result<()> {
         let mut c = self.connection.lock().unwrap();
         let tx = c.transaction()?;
 
@@ -234,6 +248,12 @@ impl Db {
         ensure!(changed == 1, "Track ID already exists");
         if let Some(filename) = source_filename {
             tx.execute("INSERT INTO track_sources(track_id,filename) VALUES(?1,?2) ON CONFLICT(track_id) DO UPDATE SET filename=excluded.filename", params![t.id, filename])?;
+        }
+        if queued {
+            tx.execute(
+                "INSERT OR REPLACE INTO metadata_queue(track_id,due) VALUES(?1,unixepoch()+600)",
+                [&t.id],
+            )?;
         }
         tx.commit()?;
         Ok(())
