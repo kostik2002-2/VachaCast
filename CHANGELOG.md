@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.14
+
+- Edit additional track metadata and request a fresh lookup. See [release notes](docs/RELEASE-0.8.14.md).
+
 ## 0.8.13
 
 - Add optional fingerprint lookup, durable retries and guidance for incomplete metadata. See [release notes](docs/RELEASE-0.8.13.md).
