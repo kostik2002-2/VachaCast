@@ -226,7 +226,6 @@ async fn save(
         if input.report_revision.as_deref() != Some(&autofill::report_revision(&current)) {
             return changed();
         }
-        fields.keep_internal(&current);
         if fields.validate().is_err() {
             return error(
                 StatusCode::BAD_REQUEST,
@@ -240,9 +239,8 @@ async fn save(
     };
     match app.db.edit_track_with_report(&track, serialized.as_deref()) {
         Ok(()) => {
-            if let Some(raw) = serialized {
-                let report: autofill::ReportFields =
-                    serde_json::from_str(&raw).expect("Saved report");
+            if serialized.is_some() {
+                let report = autofill::report(&app, &id);
                 let report_revision = autofill::report_revision(&report);
                 return Json(json!({"track":track,"revision":revision(&track),"report":report.editor(),"report_revision":report_revision,"recognition":autofill::status(&app,Some(&id))})).into_response();
             }

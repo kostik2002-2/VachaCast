@@ -45,8 +45,11 @@
   function apply(value, metadata = true) {
     if ('report' in value) {
       $('report-editor').hidden = !value.report;
+      $('label-name').textContent=value.report?.label || '';
+      $('label-hint').hidden=!value.report?.label;
       reportRevision = value.report_revision;
       if(metadata) for(const field of reportFields) field.value=value.report?.[field.dataset.reportField] ?? '';
+      syncLabel();
     }
     if(value.recognition){
       lastValue=value;
@@ -91,6 +94,15 @@
     finally { busy(false); $('remove-cover').disabled = $('edit-cover').getAttribute('src') === '/covers/fallback.svg'; }
   }
   $('metadata-form').addEventListener('input', () => { dirty = true; $('metadata-status').textContent = ''; });
+  $('use-label').addEventListener('click',()=>{
+    const field=$('report-producer');
+    if($('label-hint').hidden || field.value.trim()) return;
+    field.value=$('label-name').textContent;
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  function syncLabel(){ $('use-label').hidden=!!$('report-producer').value.trim(); }
+  $('report-producer').addEventListener('input',syncLabel);
+  for (const id of ['edit-artist','edit-title','edit-album']) $(id).addEventListener('input',()=>{ $('label-hint').hidden=true; });
   $('refresh-metadata').addEventListener('click',()=>{
     void action(async()=>{
       await request(base+'/metadata',{method:'POST',headers:{'content-type':'application/json','x-vachacast-csrf':csrf},body:JSON.stringify({revision})});

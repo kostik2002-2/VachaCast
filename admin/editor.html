@@ -38,8 +38,10 @@
                 <div class="mb-3"><label for="report-recording" class="form-label">Название фонограммы</label><input id="report-recording" data-report-field="recording" class="form-control" type="text" maxlength="1024"></div>
                 <div class="mb-3"><label for="report-composer" class="form-label">Автор музыки</label><input id="report-composer" data-report-field="composer" class="form-control" type="text" maxlength="1024"></div>
                 <div class="mb-3"><label for="report-lyricist" class="form-label">Автор текста</label><input id="report-lyricist" data-report-field="lyricist" class="form-control" type="text" maxlength="1024"></div>
-                <div class="mb-3"><label for="report-genre" class="form-label">Жанр</label><input id="report-genre" data-report-field="genre" class="form-control" type="text" maxlength="1024"></div>
+                <div class="mb-3"><label for="report-genre" class="form-label">Жанр</label><input id="report-genre" list="report-genres" data-report-field="genre" class="form-control" type="text" maxlength="1024"></div>
+                <datalist id="report-genres"><option value="ПЕСНЯ"></option><option value="ПЬЕСА ИНСТРУМЕНТАЛЬНАЯ"></option><option value="РЕКЛАМА (МУЗЫКА)"></option></datalist>
                 <div class="mb-3"><label for="report-producer" class="form-label">Изготовитель фонограммы</label><input id="report-producer" data-report-field="producer" class="form-control" type="text" maxlength="1024"></div>
+                <div id="label-hint" class="form-text mb-3" hidden>Лейбл релиза: <strong id="label-name"></strong>. Проверьте, кто изготовил фонограмму. <button id="use-label" type="button" class="btn btn-sm btn-outline-secondary">Подставить лейбл</button></div>
               </details>
               <button id="refresh-metadata" class="btn btn-outline-primary mb-3" type="button">Обновить метаданные</button>
               <p id="refresh-status" class="small mb-3" role="status"></p>

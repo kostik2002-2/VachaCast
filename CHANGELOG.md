@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.16
+
+- Separate release label hints from phonogram makers and offer editable work categories.
+
 ## 0.8.15
 
 - Keep ISRC internal when displaying and saving the six additional track fields.

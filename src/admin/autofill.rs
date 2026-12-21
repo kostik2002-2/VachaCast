@@ -154,7 +154,7 @@ fn key(s: &str) -> String {
         .collect()
 }
 #[derive(Default, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub(crate) struct ReportFields {
     work: String,
     recording: String,
@@ -162,15 +162,13 @@ pub(crate) struct ReportFields {
     lyricist: String,
     genre: String,
     producer: String,
-    isrc: String,
+    #[serde(skip)]
+    label: String,
 }
 impl ReportFields {
-    pub(super) fn keep_internal(&mut self, current: &Self) {
-        self.isrc.clone_from(&current.isrc);
-    }
     pub(super) fn editor(&self) -> Value {
         json!({"work":self.work,"recording":self.recording,"composer":self.composer,
-            "lyricist":self.lyricist,"genre":self.genre,"producer":self.producer})
+            "lyricist":self.lyricist,"genre":self.genre,"producer":self.producer,"label":self.label})
     }
     fn fields(&mut self) -> [&mut String; 7] {
         [
@@ -180,7 +178,7 @@ impl ReportFields {
             &mut self.lyricist,
             &mut self.genre,
             &mut self.producer,
-            &mut self.isrc,
+            &mut self.label,
         ]
     }
     pub(super) fn validate(&mut self) -> Result<()> {
@@ -210,12 +208,14 @@ pub(super) fn report(app: &App, id: &str) -> ReportFields {
         .lock()
         .unwrap()
         .query_row(
-            "SELECT fields FROM track_report_fields WHERE track_id=?1",
+            "SELECT fields,coalesce(label,'') FROM track_report_fields LEFT JOIN track_label_hints USING(track_id) WHERE track_id=?1",
             [id],
-            |row| row.get::<_, String>(0),
-        )
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
+ |row| Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?)),
+        ).ok().and_then(|(raw,label)| {
+            let mut fields:ReportFields=serde_json::from_str(&raw).ok()?;
+            fields.label=label;
+            Some(fields)
+        })
         .unwrap_or_default()
 }
 pub(super) fn report_revision(report: &ReportFields) -> String {
@@ -326,6 +326,7 @@ impl Rules {
         .validate()?;
         let mut report: ReportFields =
             serde_json::from_value(hit.get("report").cloned().unwrap_or_else(|| json!({})))?;
+        report.label = field("label_hint");
         report.validate()?;
         Ok((
             hit["cover"]
@@ -478,7 +479,15 @@ impl Match {
         let Ok(raw) = serde_json::to_string(&fields) else {
             return defer(app, &track.id);
         };
-        if app.db.edit_track_with_report(&updated, Some(&raw)).is_err() {
+        if app
+            .db
+            .edit_track_with_hint(
+                &updated,
+                Some(&raw),
+                (!fields.label.is_empty()).then_some(fields.label.as_str()),
+            )
+            .is_err()
+        {
             return defer(app, &track.id);
         }
         *track = updated;
@@ -656,12 +665,18 @@ fn fingerprint(input: fs::File) -> Result<String> {
 }
 
 #[test]
-fn editor_preserves_internal_code() {
-    let old: ReportFields = serde_json::from_value(json!({"isrc":"USAAA0000001"})).unwrap();
-    let mut edit: ReportFields =
-        serde_json::from_value(json!({"genre":"Rock","isrc":"other"})).unwrap();
-    edit.keep_internal(&old);
-    assert_eq!(edit.isrc, old.isrc);
-    assert!(edit.editor().get("isrc").is_none());
-    assert_eq!(edit.editor()["genre"], "Rock");
+fn label_is_only_a_hint() {
+    let mut old: ReportFields =
+        serde_json::from_value(json!({"isrc":"legacy","producer":"Verified"})).unwrap();
+    old.merge(
+        ReportFields {
+            label: "Example".into(),
+            ..Default::default()
+        },
+        true,
+    );
+    assert_eq!(old.editor()["producer"], "Verified");
+    assert_eq!(old.editor()["label"], "Example");
+    let stored = serde_json::to_value(old).unwrap();
+    assert!(stored.get("label").is_none() && stored.get("isrc").is_none());
 }
