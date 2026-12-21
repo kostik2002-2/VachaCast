@@ -153,6 +153,85 @@ fn key(s: &str) -> String {
         .filter(|c| c.is_alphanumeric())
         .collect()
 }
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct ReportFields {
+    work: String,
+    recording: String,
+    composer: String,
+    lyricist: String,
+    genre: String,
+    producer: String,
+    isrc: String,
+}
+impl ReportFields {
+    fn fields(&mut self) -> [&mut String; 7] {
+        [
+            &mut self.work,
+            &mut self.recording,
+            &mut self.composer,
+            &mut self.lyricist,
+            &mut self.genre,
+            &mut self.producer,
+            &mut self.isrc,
+        ]
+    }
+    pub(super) fn validate(&mut self) -> Result<()> {
+        for field in self.fields() {
+            ensure!(
+                field.len() <= 1024 && !field.chars().any(char::is_control),
+                "Invalid report field"
+            );
+            *field = field.trim().to_owned();
+        }
+        Ok(())
+    }
+    fn merge(&mut self, mut incoming: Self, overwrite: bool) {
+        for (old, new) in self.fields().into_iter().zip(incoming.fields()) {
+            if !new.is_empty() && (overwrite || old.is_empty()) {
+                *old = std::mem::take(new);
+            }
+        }
+    }
+}
+pub(super) fn enabled(app: &App) -> bool {
+    matches!(installed(app), Ok(Some((_, true))))
+}
+pub(super) fn report(app: &App, id: &str) -> ReportFields {
+    app.db
+        .connection
+        .lock()
+        .unwrap()
+        .query_row(
+            "SELECT fields FROM track_report_fields WHERE track_id=?1",
+            [id],
+            |row| row.get::<_, String>(0),
+        )
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+pub(super) fn report_revision(report: &ReportFields) -> String {
+    format!(
+        "{:x}",
+        Sha256::digest(serde_json::to_vec(report).expect("Report serialization"))
+    )
+}
+pub(super) fn refresh(app: &App, id: &str) -> Result<bool> {
+    let mut db = app.db.connection.lock().unwrap();
+    let tx = db.transaction()?;
+    if tx.execute(
+        "INSERT OR IGNORE INTO metadata_queue(track_id,due) VALUES(?1,unixepoch())",
+        [id],
+    )? == 0
+    {
+        return Ok(false);
+    }
+    tx.execute("INSERT INTO metadata_refresh(track_id) VALUES(?1)", [id])?;
+    tx.commit()?;
+    Ok(true)
+}
+
 impl Rules {
     fn terms(&self, t: &Track, name: &str) -> Option<(String, String)> {
         let stem = Path::new(name).file_stem()?.to_str()?;
@@ -182,11 +261,12 @@ impl Rules {
         name: &str,
         app: &App,
         input: Option<fs::File>,
-    ) -> Result<Option<Vec<u8>>> {
+        overwrite: bool,
+    ) -> Result<(Option<Vec<u8>>, ReportFields)> {
         let (artist, title) = self.terms(t, name).unwrap_or_default();
         let fp = input.and_then(|f| fingerprint(f).ok()).unwrap_or_default();
         if fp.is_empty() && artist.is_empty() {
-            return Ok(None);
+            return Ok((None, ReportFields::default()));
         }
         let (state, credential) = auth(app);
         ensure!(
@@ -194,8 +274,8 @@ impl Rules {
             "Connection required"
         );
         let mut query = json!({"artist":artist,"title":title,"duration":(t.duration.round() as u64).max(1),
-        "album":if missing(&t.album){""}else{&t.album},"cover":t.art=="/covers/fallback.svg","fingerprint":fp,"token":credential,
-        "artist_tag":!missing(&t.artist),"title_tag":!missing(&t.title)});
+        "report":true,"album":if overwrite || missing(&t.album){""}else{&t.album},"cover":overwrite || t.art=="/covers/fallback.svg","fingerprint":fp,"token":credential,
+        "artist_tag":!overwrite && !missing(&t.artist),"title_tag":!overwrite && !missing(&t.title)});
         if query.to_string().len() > 8192 {
             query["artist"] = json!("");
             query["title"] = json!("");
@@ -214,7 +294,7 @@ impl Rules {
             anyhow::bail!("Connection required")
         }
         if hit.is_null() {
-            return Ok(None);
+            return Ok((None, ReportFields::default()));
         }
         let field = |k: &str| hit[k].as_str().unwrap_or("").trim().to_owned();
         ensure!(
@@ -227,7 +307,7 @@ impl Rules {
             (&mut t.title, "title"),
             (&mut t.album, "album"),
         ] {
-            if missing(value) && !missing(&field(k)) {
+            if (overwrite || missing(value)) && !missing(&field(k)) {
                 *value = field(k)
             }
         }
@@ -237,9 +317,15 @@ impl Rules {
             album: Some(t.album.clone()),
         }
         .validate()?;
-        Ok(hit["cover"]
-            .as_str()
-            .and_then(|v| base64::engine::general_purpose::STANDARD.decode(v).ok()))
+        let mut report: ReportFields =
+            serde_json::from_value(hit.get("report").cloned().unwrap_or_else(|| json!({})))?;
+        report.validate()?;
+        Ok((
+            hit["cover"]
+                .as_str()
+                .and_then(|v| base64::engine::general_purpose::STANDARD.decode(v).ok()),
+            report,
+        ))
     }
 }
 fn cover(folder: &Path, bytes: &[u8]) -> Result<PathBuf> {
@@ -265,6 +351,8 @@ impl Drop for Pending {
 
 struct Match {
     metadata: Track,
+    report: ReportFields,
+    overwrite: bool,
     image: Option<PathBuf>,
     _staging: Staging,
 }
@@ -275,16 +363,18 @@ pub(super) struct Search {
 }
 
 pub(super) fn start(app: &App, track: &Track, name: &str, path: &Path) -> Option<Search> {
+    start_search(app, track, name, path, false)
+}
+fn start_search(
+    app: &App,
+    track: &Track,
+    name: &str,
+    path: &Path,
+    overwrite: bool,
+) -> Option<Search> {
     let (rules, true) = installed(app).ok()?? else {
         return None;
     };
-    if track.art != "/covers/fallback.svg"
-        && [&track.artist, &track.title, &track.album]
-            .iter()
-            .all(|v| !missing(v))
-    {
-        return None;
-    }
     let input = fs::File::open(path).ok();
     let (sender, result) = tokio::sync::oneshot::channel();
     let mut track = track.clone();
@@ -301,13 +391,15 @@ pub(super) fn start(app: &App, track: &Track, name: &str, path: &Path) -> Option
         let folder = app.config.root.join("admin-cover").join(token());
         let work = tokio::task::spawn_blocking(move || -> Result<Match> {
             let staging = Staging(folder.clone());
-            let bytes = rules.lookup(&mut track, &name, &app, input)?;
+            let (bytes, report) = rules.lookup(&mut track, &name, &app, input, overwrite)?;
             let image = bytes
-                .filter(|_| track.art == "/covers/fallback.svg")
+                .filter(|_| overwrite || track.art == "/covers/fallback.svg")
                 .map(|u| cover(&folder, &u))
                 .transpose()?;
             Ok(Match {
                 metadata: track,
+                report,
+                overwrite,
                 image,
                 _staging: staging,
             })
@@ -374,13 +466,15 @@ impl Match {
                 Err(_) => return defer(app, &track.id),
             }
         }
-        if library::revision(&updated) != expected {
-            if app.db.edit_track(&updated).is_ok() {
-                *track = updated
-            } else {
-                return defer(app, &track.id);
-            }
+        let mut fields = report(app, &track.id);
+        fields.merge(self.report, self.overwrite);
+        let Ok(raw) = serde_json::to_string(&fields) else {
+            return defer(app, &track.id);
+        };
+        if app.db.edit_track_with_report(&updated, Some(&raw)).is_err() {
+            return defer(app, &track.id);
         }
+        *track = updated;
         done(app, &track.id);
     }
 }
@@ -408,8 +502,10 @@ pub(crate) async fn retry(app: App) {
     );
     loop {
         tokio::time::sleep(Duration::from_secs(2)).await;
-        let id:Option<String>=app.db.connection.lock().unwrap().query_row("SELECT track_id FROM metadata_queue WHERE due<=unixepoch() AND EXISTS(SELECT 1 FROM metadata_extension WHERE enabled=1) ORDER BY due LIMIT 1",[],|r|r.get(0)).ok();
-        let Some(id) = id else { continue };
+        let item:Option<(String,bool)>=app.db.connection.lock().unwrap().query_row("SELECT track_id,EXISTS(SELECT 1 FROM metadata_refresh WHERE metadata_refresh.track_id=metadata_queue.track_id) FROM metadata_queue WHERE due<=unixepoch() AND EXISTS(SELECT 1 FROM metadata_extension WHERE enabled=1) ORDER BY due LIMIT 1",[],|r|Ok((r.get(0)?,r.get(1)?))).ok();
+        let Some((id, overwrite)) = item else {
+            continue;
+        };
         if auth(&app).0 == "required" || auth(&app).0 == "pending" {
             continue;
         }
@@ -431,7 +527,7 @@ pub(crate) async fn retry(app: App) {
             .flatten()
             .unwrap_or_else(|| "upload.mp3".into());
         let path = app.config.root.join(&track.path);
-        if let Some(search) = start(&app, &track, &name, &path) {
+        if let Some(search) = start_search(&app, &track, &name, &path, overwrite) {
             let _guard = search._pending;
             let result = search.result.await;
             let _lock = app.library_gate.lock().await;

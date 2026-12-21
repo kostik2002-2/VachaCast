@@ -14,14 +14,19 @@
     if (!response.ok) throw new Error(value.message || 'Не удалось выполнить действие. Проверьте трек перед повтором.');
     return value;
   }
-  let poll;
+  let poll, reportRevision, lastValue, refreshSnapshot;
+  const reportFields = Array.from(document.querySelectorAll('[data-report-field]'));
+  function snapshot(value) {
+    return JSON.stringify([value.track.artist,value.track.title,value.track.album,value.track.art,value.report]);
+  }
   function inform(value){
+    clearTimeout(poll);
     const t=value.track, q=value.recognition;
     const missing=[['artist','исполнитель'],['title','название'],['album','альбом']].filter(([k])=>!t[k]?.trim()||t[k]==='Без названия').map(([,label])=>label);
     if(t.art==='/covers/fallback.svg')missing.push('обложка');
     const el=$('recognition-info');
     el.hidden=!missing.length;
-    if(!missing.length)return;
+
     const hint='Не заполнено: '+missing.join(', ')+'. Можно дополнить вручную.';
     el.textContent=!q?.pending?hint:['pending','required'].includes(q.link)?'Подтвердите подключение в настройках автозаполнения. '+hint:q.waiting?'Сервис определения треков сейчас недоступен. Файл сохранён. Когда связь восстановится, найденные данные добавятся автоматически. '+hint:'Идёт распознавание. '+hint;
     if(q?.pending){
@@ -32,12 +37,34 @@
         try{
           const next=await request(base);
           if(!dirty&&!saving&&previous===revision)apply(next);
+          else if(lastValue)inform(lastValue);
         }catch{inform(value);}
       },q.waiting?12000:3000);
     }
   }
   function apply(value, metadata = true) {
-    inform(value);
+    if ('report' in value) {
+      $('report-editor').hidden = !value.report;
+      reportRevision = value.report_revision;
+      if(metadata) for(const field of reportFields) field.value=value.report?.[field.dataset.reportField] ?? '';
+    }
+    if(value.recognition){
+      lastValue=value;
+      inform(value);
+      if(refreshSnapshot!==undefined){
+        if(!value.report){
+          $('refresh-status').textContent='Автозаполнение выключено.';
+          refreshSnapshot=undefined;
+        }else if(!value.recognition.pending){
+          $('refresh-status').textContent=snapshot(value)===refreshSnapshot?'Новых данных не найдено.':'Метаданные обновлены.';
+          refreshSnapshot=undefined;
+        }else if(['pending','required'].includes(value.recognition.link)){
+          $('refresh-status').textContent='Подтвердите подключение в настройках автозаполнения.';
+        }else if(value.recognition.waiting){
+          $('refresh-status').textContent='Сервис временно недоступен. Поиск повторится автоматически.';
+        }
+      }
+    }
     revision = value.revision;
     if ('source_filename' in value) $('source-filename').textContent = value.source_filename || 'Имя исходного файла не сохранено';
     if (metadata) {
@@ -45,6 +72,7 @@
       dirty = false;
     }
     $('edit-cover').src = /^\/covers\/[a-f0-9]{64}\.webp$/.test(value.track.art) ? value.track.art : '/covers/fallback.svg';
+    $('refresh-metadata').disabled=saving || !!lastValue?.recognition?.pending;
     $('remove-cover').disabled = value.track.art === '/covers/fallback.svg';
   }
   function busy(value) {
@@ -53,6 +81,7 @@
     $('cover-dropzone').classList.remove('is-dragging');
     $('cover-ready').textContent = value ? 'Дождитесь сохранения' : 'Сохранится автоматически';
     for (const form of [$('metadata-form'), $('cover-form')]) for (const input of form.elements) input.disabled = value;
+    $('refresh-metadata').disabled=value || !!lastValue?.recognition?.pending;
   }
   async function action(callback, status) {
     if (saving) return;
@@ -62,11 +91,19 @@
     finally { busy(false); $('remove-cover').disabled = $('edit-cover').getAttribute('src') === '/covers/fallback.svg'; }
   }
   $('metadata-form').addEventListener('input', () => { dirty = true; $('metadata-status').textContent = ''; });
+  $('refresh-metadata').addEventListener('click',()=>{
+    void action(async()=>{
+      await request(base+'/metadata',{method:'POST',headers:{'content-type':'application/json','x-vachacast-csrf':csrf},body:JSON.stringify({revision})});
+      refreshSnapshot=snapshot(lastValue);
+      $('refresh-status').textContent='Обновляем метаданные…';
+      apply(await request(base));
+    },'refresh-status');
+  });
   $('metadata-form').addEventListener('submit', event => {
     event.preventDefault();
     void action(async () => {
       const value = await request(base, {method: 'POST', headers: {'content-type': 'application/json', 'x-vachacast-csrf': csrf},
-        body: JSON.stringify({revision, artist: $('edit-artist').value, title: $('edit-title').value, album: $('edit-album').value})});
+        body: JSON.stringify({revision, artist: $('edit-artist').value, title: $('edit-title').value, album: $('edit-album').value, ...($('report-editor').hidden ? {} : {report:Object.fromEntries(reportFields.map(f=>[f.dataset.reportField,f.value])),report_revision:reportRevision})})});
       apply(value); $('metadata-status').textContent = 'Данные сохранены.';
     }, 'metadata-status');
   });

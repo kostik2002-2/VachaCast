@@ -32,6 +32,19 @@
             <div class="mb-3"><label for="edit-artist" class="form-label">Группа / исполнитель</label><input id="edit-artist" class="form-control" type="text" maxlength="1024" required></div>
             <div class="mb-3"><label for="edit-title" class="form-label">Название трека</label><input id="edit-title" class="form-control" type="text" maxlength="1024" required></div>
             <div class="mb-3"><label for="edit-album" class="form-label">Альбом</label><input id="edit-album" class="form-control" type="text" maxlength="1024"></div>
+            <div id="report-editor" hidden>
+              <details class="mb-3"><summary class="mb-2">Показать дополнительную информацию</summary>
+                <div class="mb-3"><label for="report-work" class="form-label">Название произведения</label><input id="report-work" data-report-field="work" class="form-control" type="text" maxlength="1024"></div>
+                <div class="mb-3"><label for="report-recording" class="form-label">Название фонограммы</label><input id="report-recording" data-report-field="recording" class="form-control" type="text" maxlength="1024"></div>
+                <div class="mb-3"><label for="report-composer" class="form-label">Автор музыки</label><input id="report-composer" data-report-field="composer" class="form-control" type="text" maxlength="1024"></div>
+                <div class="mb-3"><label for="report-lyricist" class="form-label">Автор текста</label><input id="report-lyricist" data-report-field="lyricist" class="form-control" type="text" maxlength="1024"></div>
+                <div class="mb-3"><label for="report-genre" class="form-label">Жанр</label><input id="report-genre" data-report-field="genre" class="form-control" type="text" maxlength="1024"></div>
+                <div class="mb-3"><label for="report-producer" class="form-label">Изготовитель фонограммы</label><input id="report-producer" data-report-field="producer" class="form-control" type="text" maxlength="1024"></div>
+                <div class="mb-3"><label for="report-isrc" class="form-label">ISRC</label><input id="report-isrc" data-report-field="isrc" class="form-control" type="text" maxlength="1024"></div>
+              </details>
+              <button id="refresh-metadata" class="btn btn-outline-primary mb-3" type="button">Обновить метаданные</button>
+              <p id="refresh-status" class="small mb-3" role="status"></p>
+            </div>
             <button id="save-metadata" class="btn btn-primary" type="submit">Сохранить данные</button>
           </form>
           <p id="metadata-status" class="small text-success mt-3 mb-0" role="status" aria-live="polite"></p>

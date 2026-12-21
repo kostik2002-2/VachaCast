@@ -155,6 +155,8 @@ impl Db {
         c.execute_batch("BEGIN IMMEDIATE;
             CREATE TABLE IF NOT EXISTS metadata_link(id INTEGER PRIMARY KEY CHECK(id=1),state TEXT NOT NULL,credential TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS metadata_queue(track_id TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,attempts INTEGER NOT NULL DEFAULT 0,due INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS track_report_fields(track_id TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,fields TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS metadata_refresh(track_id TEXT PRIMARY KEY REFERENCES metadata_queue(track_id) ON DELETE CASCADE);
             CREATE INDEX IF NOT EXISTS metadata_due ON metadata_queue(due);
             CREATE TRIGGER IF NOT EXISTS metadata_cancel AFTER UPDATE OF enabled ON tracks WHEN NEW.enabled<0 BEGIN DELETE FROM metadata_queue WHERE track_id=NEW.id; END;
             CREATE TABLE IF NOT EXISTS metadata_extension(id INTEGER PRIMARY KEY CHECK(id=1),package BLOB NOT NULL,enabled INTEGER NOT NULL);
@@ -259,9 +261,17 @@ impl Db {
         Ok(())
     }
     pub fn edit_track(&self, t: &Track) -> Result<()> {
-        let c = self.connection.lock().unwrap();
+        self.edit_track_with_report(t, None)
+    }
+    pub fn edit_track_with_report(&self, t: &Track, report: Option<&str>) -> Result<()> {
+        let tx = self.connection.lock().unwrap();
+        let c = tx.unchecked_transaction()?;
         let meta = track_metadata_hash(t);
         ensure!(c.execute("UPDATE tracks SET artist=?2,title=?3,album=?4,art=?5,metadata_hash=?6 WHERE id=?1 AND enabled>=0",params![t.id,t.artist,t.title,t.album,t.art,meta])?==1,"Track missing");
+        if let Some(fields) = report {
+            c.execute("INSERT INTO track_report_fields VALUES(?1,?2) ON CONFLICT(track_id) DO UPDATE SET fields=excluded.fields",params![t.id,fields])?;
+        }
+        c.commit()?;
         Ok(())
     }
     pub fn trash_track(&self, id: &str) -> Result<()> {

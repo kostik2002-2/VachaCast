@@ -85,10 +85,13 @@ async fn detail(
     if let Some(r) = guard(&app, &headers, false) {
         return r;
     }
+    let _gate = app.library_gate.lock().await;
     match find(&app, &id) {
         Some(track) => match app.db.source_filename(&track.id) {
             Ok(filename) => {
-                Json(json!({"track":track,"revision":revision(&track),"source_filename":filename,"recognition":autofill::status(&app,Some(&track.id))}))
+                let report = autofill::enabled(&app).then(|| autofill::report(&app, &track.id));
+                let report_rev = report.as_ref().map(autofill::report_revision);
+                Json(json!({"track":track,"revision":revision(&track),"source_filename":filename,"recognition":autofill::status(&app,Some(&track.id)),"report":report,"report_revision":report_rev}))
                     .into_response()
             }
             Err(_) => error(
@@ -98,6 +101,39 @@ async fn detail(
             ),
         },
         None => missing(),
+    }
+}
+async fn reload_metadata(
+    State(app): State<App>,
+    headers: HeaderMap,
+    RoutePath(id): RoutePath<String>,
+    Json(input): Json<Version>,
+) -> Response {
+    if let Some(r) = guard(&app, &headers, true) {
+        return r;
+    }
+    let _gate = app.library_gate.lock().await;
+    if !autofill::enabled(&app) {
+        return missing();
+    }
+    let Some(track) = find(&app, &id) else {
+        return missing();
+    };
+    if revision(&track) != input.revision {
+        return changed();
+    }
+    match autofill::refresh(&app, &id) {
+        Ok(true) => (StatusCode::ACCEPTED, Json(json!({"accepted":true}))).into_response(),
+        Ok(false) => error(
+            StatusCode::CONFLICT,
+            "pending",
+            "Поиск для этого трека уже идёт",
+        ),
+        Err(_) => error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "storage",
+            "Не удалось поставить трек в очередь",
+        ),
     }
 }
 async fn preview(
@@ -137,6 +173,8 @@ struct Edit {
     artist: String,
     title: String,
     album: String,
+    report: Option<autofill::ReportFields>,
+    report_revision: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -147,7 +185,7 @@ async fn save(
     State(app): State<App>,
     headers: HeaderMap,
     RoutePath(id): RoutePath<String>,
-    Json(input): Json<Edit>,
+    Json(mut input): Json<Edit>,
 ) -> Response {
     if let Some(r) = guard(&app, &headers, true) {
         return r;
@@ -180,8 +218,35 @@ async fn save(
     track.artist = input.artist.trim().to_string();
     track.title = input.title.trim().to_string();
     track.album = input.album.trim().to_string();
-    match app.db.edit_track(&track) {
-        Ok(()) => result(&track),
+    let serialized = if let Some(mut fields) = input.report.take() {
+        if !autofill::enabled(&app) {
+            return changed();
+        }
+        let current = autofill::report(&app, &id);
+        if input.report_revision.as_deref() != Some(&autofill::report_revision(&current)) {
+            return changed();
+        }
+        if fields.validate().is_err() {
+            return error(
+                StatusCode::BAD_REQUEST,
+                "report",
+                "Дополнительные поля должны содержать до 1024 байт без переносов строк",
+            );
+        }
+        Some(serde_json::to_string(&fields).expect("Report serialization"))
+    } else {
+        None
+    };
+    match app.db.edit_track_with_report(&track, serialized.as_deref()) {
+        Ok(()) => {
+            if let Some(raw) = serialized {
+                let report: autofill::ReportFields =
+                    serde_json::from_str(&raw).expect("Saved report");
+                let report_revision = autofill::report_revision(&report);
+                return Json(json!({"track":track,"revision":revision(&track),"report":report,"report_revision":report_revision,"recognition":autofill::status(&app,Some(&id))})).into_response();
+            }
+            result(&track)
+        }
         Err(e) if e.to_string().contains("Duplicate") => error(
             StatusCode::CONFLICT,
             "duplicate",
@@ -535,6 +600,7 @@ pub(super) fn routes() -> Router<App> {
         .route("/admin/thumbs/v1/{name}", get(thumbnail))
         .route("/admin/tracks/{id}", get(editor))
         .route("/admin/api/tracks/{id}", get(detail).post(save))
+        .route("/admin/api/tracks/{id}/metadata", post(reload_metadata))
         .route("/admin/api/tracks/{id}/audio", get(preview))
         .route("/admin/api/tracks/{id}/delete", post(delete))
         .route("/admin/api/tracks/{id}/cover", post(cover))
