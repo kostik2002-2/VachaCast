@@ -165,6 +165,13 @@ pub(crate) struct ReportFields {
     isrc: String,
 }
 impl ReportFields {
+    pub(super) fn keep_internal(&mut self, current: &Self) {
+        self.isrc.clone_from(&current.isrc);
+    }
+    pub(super) fn editor(&self) -> Value {
+        json!({"work":self.work,"recording":self.recording,"composer":self.composer,
+            "lyricist":self.lyricist,"genre":self.genre,"producer":self.producer})
+    }
     fn fields(&mut self) -> [&mut String; 7] {
         [
             &mut self.work,
@@ -646,4 +653,15 @@ fn fingerprint(input: fs::File) -> Result<String> {
         .output()?;
     ensure!(out.status.success(), "Fingerprint generation failed");
     Ok(String::from_utf8(out.stdout)?.trim().to_owned())
+}
+
+#[test]
+fn editor_preserves_internal_code() {
+    let old: ReportFields = serde_json::from_value(json!({"isrc":"USAAA0000001"})).unwrap();
+    let mut edit: ReportFields =
+        serde_json::from_value(json!({"genre":"Rock","isrc":"other"})).unwrap();
+    edit.keep_internal(&old);
+    assert_eq!(edit.isrc, old.isrc);
+    assert!(edit.editor().get("isrc").is_none());
+    assert_eq!(edit.editor()["genre"], "Rock");
 }

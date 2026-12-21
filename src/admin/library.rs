@@ -91,7 +91,7 @@ async fn detail(
             Ok(filename) => {
                 let report = autofill::enabled(&app).then(|| autofill::report(&app, &track.id));
                 let report_rev = report.as_ref().map(autofill::report_revision);
-                Json(json!({"track":track,"revision":revision(&track),"source_filename":filename,"recognition":autofill::status(&app,Some(&track.id)),"report":report,"report_revision":report_rev}))
+                Json(json!({"track":track,"revision":revision(&track),"source_filename":filename,"recognition":autofill::status(&app,Some(&track.id)),"report":report.as_ref().map(autofill::ReportFields::editor),"report_revision":report_rev}))
                     .into_response()
             }
             Err(_) => error(
@@ -226,6 +226,7 @@ async fn save(
         if input.report_revision.as_deref() != Some(&autofill::report_revision(&current)) {
             return changed();
         }
+        fields.keep_internal(&current);
         if fields.validate().is_err() {
             return error(
                 StatusCode::BAD_REQUEST,
@@ -243,7 +244,7 @@ async fn save(
                 let report: autofill::ReportFields =
                     serde_json::from_str(&raw).expect("Saved report");
                 let report_revision = autofill::report_revision(&report);
-                return Json(json!({"track":track,"revision":revision(&track),"report":report,"report_revision":report_revision,"recognition":autofill::status(&app,Some(&id))})).into_response();
+                return Json(json!({"track":track,"revision":revision(&track),"report":report.editor(),"report_revision":report_revision,"recognition":autofill::status(&app,Some(&id))})).into_response();
             }
             result(&track)
         }

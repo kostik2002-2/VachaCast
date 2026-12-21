@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.15
+
+- Keep ISRC internal when displaying and saving the six additional track fields.
+
 ## 0.8.14
 
 - Edit additional track metadata and request a fresh lookup. See [release notes](docs/RELEASE-0.8.14.md).
