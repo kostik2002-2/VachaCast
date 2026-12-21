@@ -22,6 +22,14 @@ fn verify(raw: &[u8]) -> Result<Rules> {
     Ok(serde_json::from_slice(raw)?)
 }
 fn fetch(url: &str, query: Option<&str>, limit: usize) -> Result<Vec<u8>> {
+    fetch_inner(url, query, limit, None)
+}
+fn fetch_inner(
+    url: &str,
+    query: Option<&str>,
+    limit: usize,
+    header: Option<&Path>,
+) -> Result<Vec<u8>> {
     let mut cmd = Command::new("curl");
     cmd.args([
         "-q",
@@ -36,6 +44,11 @@ fn fetch(url: &str, query: Option<&str>, limit: usize) -> Result<Vec<u8>> {
         "--max-filesize",
         &limit.to_string(),
     ]);
+    if let Some(file) = header {
+        let mut arg = std::ffi::OsString::from("@");
+        arg.push(file);
+        cmd.arg("--header").arg(arg);
+    }
     if let Some(q) = query {
         cmd.args([
             "-H",
@@ -283,16 +296,35 @@ impl Rules {
         let mut query = json!({"artist":artist,"title":title,"duration":(t.duration.round() as u64).max(1),
         "report":true,"album":if overwrite || missing(&t.album){""}else{&t.album},"cover":overwrite || t.art=="/covers/fallback.svg","fingerprint":fp,"token":credential,
         "artist_tag":!overwrite && !missing(&t.artist),"title_tag":!overwrite && !missing(&t.title)});
+        let header = app.config.root.join(".catalog-header");
+        let private = header.try_exists()?;
+        if private {
+            query["async"] = json!(true);
+            if overwrite {
+                query["refresh"] = json!(token());
+            }
+        }
         if query.to_string().len() > 8192 {
             query["artist"] = json!("");
             query["title"] = json!("");
             query["album"] = json!("");
         }
-        let hit: Value = serde_json::from_slice(&fetch(
-            &self.endpoint,
-            Some(&query.to_string()),
-            3 * 1024 * 1024,
-        )?)?;
+        let body = query.to_string();
+        let mut polls = 0;
+        let hit = loop {
+            let response: Value = serde_json::from_slice(&fetch_inner(
+                &self.endpoint,
+                Some(&body),
+                3 * 1024 * 1024,
+                private.then_some(header.as_path()),
+            )?)?;
+            if !private || response["pending"] != true {
+                break response;
+            }
+            polls += 1;
+            ensure!(polls < 12, "Catalogue timeout");
+            std::thread::sleep(Duration::from_secs(2));
+        };
         if hit["authorization"] == true {
             app.db.connection.lock().unwrap().execute(
                 "INSERT OR REPLACE INTO metadata_link VALUES(1,'required','')",
