@@ -97,14 +97,13 @@ fn details(dir: &Path) -> Result<Details> {
 fn rows(c: &Connection, q: &Quarter) -> Result<Vec<xlsx::Row>> {
     // One playout, regardless of parallel MP3 and HLS delivery. Attribute by start time.
     let mut stmt=c.prepare("SELECT t.artist,t.title,coalesce(f.fields,'{}'),
-     CASE WHEN p.status='completed' THEN max(1,round(t.duration)) ELSE max(1,round(min(t.duration,p.ended-p.started))) END AS seconds,
-     count(*),p.status<>'completed' AS partial
+     max(1,round(t.duration)) AS seconds, count(*)
      FROM plays p JOIN tracks t ON t.id=p.track_id
      LEFT JOIN play_origins o ON o.play_id=p.id
      LEFT JOIN track_report_fields f ON f.track_id=p.track_id
      WHERE p.started>=?1 AND p.started<?2 AND p.ended>p.started AND t.duration>0
      AND coalesce(o.kind,'')<>'intro' AND NOT EXISTS(SELECT 1 FROM system_folders s WHERE s.kind='jingles' AND s.playlist_id=o.playlist_id)
-     GROUP BY p.track_id,seconds,partial")?;
+     GROUP BY p.track_id,seconds")?;
     let mut data = Vec::new();
     let mut cursor = stmt.query([q.start, q.end])?;
     while let Some(r) = cursor.next()? {
@@ -129,7 +128,6 @@ fn rows(c: &Connection, q: &Quarter) -> Result<Vec<xlsx::Row>> {
             ],
             seconds: r.get::<_, f64>(3)? as i64,
             count: r.get(4)?,
-            partial: r.get(5)?,
         });
     }
     data.sort_by_cached_key(|r| {
@@ -364,9 +362,8 @@ mod tests {
         let now = at(&c, "2027-01-01");
         let p = periods(&c, now).unwrap();
         let data = rows(&c, &p[0]).unwrap();
-        assert_eq!(data.len(), 2);
-        assert!(data.iter().any(|r| r.seconds == 180 && r.count == 2));
-        assert!(data.iter().any(|r| r.seconds == 35 && r.partial));
+        assert_eq!(data.len(), 1);
+        assert_eq!((data[0].seconds, data[0].count), (180, 3));
         maintain(&root, &c, now).unwrap();
         let path = root.join("rao/RAO-2026-Q4.xlsx");
         let raw = fs::read(&path).unwrap();

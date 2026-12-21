@@ -6,7 +6,6 @@ pub(super) struct Row {
     pub fields: [String; 7],
     pub seconds: i64,
     pub count: i64,
-    pub partial: bool,
 }
 
 const TYPES: &str = r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>"#;
@@ -178,12 +177,12 @@ fn sheet(w: &mut Entry<'_>, q: &Quarter, h: &Details, rows: &[Row]) -> Result<()
                 if i % 2 == 0 { 6 } else { 4 },
             )?;
         }
-        let time_style = if row.partial { 5 } else { 3 };
+
         let d = row.seconds as f64 / 86400.;
         total += row.count * row.seconds;
         write!(
             w,
-            r#"<c r="H{n}"><v>{}</v></c><c r="I{n}" s="{time_style}"><v>{d}</v></c><c r="J{n}" s="3"><f>H{n}*I{n}</f><v>{}</v></c></row>"#,
+            r#"<c r="H{n}"><v>{}</v></c><c r="I{n}" s="3"><v>{d}</v></c><c r="J{n}" s="3"><f>H{n}*I{n}</f><v>{}</v></c></row>"#,
             row.count,
             d * row.count as f64
         )?;

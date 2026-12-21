@@ -469,8 +469,8 @@ fn upload_error(error: &anyhow::Error) -> String {
         "Сократите данные трека и уберите переносы строк"
     } else if text.contains("Cover dimensions") {
         "Встроенная обложка слишком большая. Уменьшите её перед загрузкой"
-    } else if text.contains("320") || text.contains("VBR") || text.contains("44.1") {
-        "Нужен MP3 320 кбит/с CBR, 44,1 кГц, стерео. Можно загрузить FLAC для преобразования"
+    } else if text.contains("Low MP3 sample rate") || text.contains("320 kbps") || text.contains("VBR") || text.contains("44.1") {
+        "Качество трека слишком низкое. Поищите другой вариант. Нужен стерео MP3 320 кбит/с CBR, 44,1 или 48 кГц, либо FLAC."
     } else {
         "Файл не прошёл проверку. Загрузите исправный FLAC или MP3 с подходящими параметрами"
     }

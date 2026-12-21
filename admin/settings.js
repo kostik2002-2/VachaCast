@@ -234,6 +234,17 @@
       playbackHint();$('playback-mode').disabled=false;$('playback-save').disabled=false;
     }catch(error){message('playback-status',error.message,true);}
   }
+  async function airStatus(){
+    if(!csrf || document.hidden)return;
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4500);
+    try{
+      const data=await(await request('/api/status',{signal:controller.signal})).json();
+      window.VachaCastBroadcast.render(data.broadcast,data.is_online);
+    }catch{
+      $('settings-live-status').disabled=true;
+      $('settings-live-status').textContent='Статус недоступен';
+    }finally{clearTimeout(timer);}
+  }
   async function boot(fresh=false){
     try{
       const session=await window.VachaCastShell.getSession();csrf=session.csrf;
@@ -241,6 +252,7 @@
         const value=!fresh && window.VachaCastShell.identity ? {settings:window.VachaCastShell.identity} : await(await request('/admin/api/settings')).json();revision=value.settings.revision;
         $('station-name').value=value.settings.name;$('station-description').value=value.settings.description;
         document.dispatchEvent(new CustomEvent('vachacast-identity',{detail:value.settings}));
+        window.VachaCastBroadcast.init(csrf);void airStatus();
         void autofill();void storage();void transitions();void playback();streamLinks();void listenerStatistics();
       }else{
         const value=window.VachaCastShell.about || await(await request('/admin/api/about')).json();$('about-version').textContent=value.version+' · экспериментальная версия';
@@ -250,6 +262,8 @@
     }catch(error){$('page-boot').hidden=true;$('page-error').textContent=error.message;$('page-error').hidden=false;}
   }
   if(isSettings){
+    setInterval(()=>void airStatus(),5000);
+    document.addEventListener('visibilitychange',()=>void airStatus());
     setInterval(()=>void listenerStatistics(),30000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void listenerStatistics();});
     for(const kind of ['mp3','hls'])$('stream-'+kind+'-copy').addEventListener('click',()=>void copyStream(kind));
@@ -301,6 +315,6 @@
     });
     window.addEventListener('beforeunload',event=>{if(dirty||transitionDirty||playbackDirty){event.preventDefault();event.returnValue='';}});
   }
-  document.addEventListener('vachacast-session-restored',event=>{csrf=event.detail.csrf;if(!dirty&&!transitionDirty&&!playbackDirty)void boot(true);});
+  document.addEventListener('vachacast-session-restored',event=>{csrf=event.detail.csrf;if(isSettings)window.VachaCastBroadcast.init(csrf);if(!dirty&&!transitionDirty&&!playbackDirty)void boot(true);});
   void boot();
 })();

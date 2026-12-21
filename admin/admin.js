@@ -558,14 +558,22 @@
   $('playlist-move').addEventListener('click', () => void openMoveDialog());
   $('tracks-delete').addEventListener('click', () => void deleteSelection(false));
   $('playlist-delete').addEventListener('click', () => void deleteSelection(true));
+  window.addEventListener('pagehide',()=>{
+    if(csrf && !$('workspace').hidden){
+      history.replaceState({...history.state,library:{page,filter,search:$('search').value,y:window.scrollY}},'');
+    }
+  });
   async function workspace(session, afterLogin = false) {
     const next = new URLSearchParams(location.search).get('next');
     if (next && (/^\/admin\/(?:settings|about|air)\/?$/.test(next) || /^\/admin\/tracks\/[a-f0-9]{64}$/.test(next))) { location.replace(next); return; }
     if (afterLogin) { location.replace('/admin/air'); return; }
     window.VachaCastShell.setSession(session); csrf = session.csrf; window.VachaCastBroadcast.init(csrf); $('header-session-actions').hidden = false; maxUpload = session.max_upload_bytes || maxUpload;
     $('login-view').hidden = true; $('boot').hidden = true; $('workspace').hidden = false;
-    $('app-error').hidden = true; $('upload-status').textContent = ''; page = 0; filter = 'all';
-    await library(); await airStatus(); clearInterval(airTimer); airTimer = setInterval(airStatus, 5000);
+    $('app-error').hidden = true; $('upload-status').textContent = ''; const saved=history.state?.library;
+    page=saved?.page ?? 0;filter=saved?.filter ?? 'all';$('search').value=saved?.search ?? '';
+    await library();
+    if(saved) window.scrollTo({top:saved.y,behavior:'instant'});
+    await airStatus(); clearInterval(airTimer); airTimer = setInterval(airStatus, 5000);
   }
   $('login-form').addEventListener('submit', async event => {
     event.preventDefault(); $('login-button').disabled = true; $('login-error').hidden = true;

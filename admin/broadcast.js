@@ -19,7 +19,7 @@
   button.addEventListener('click', async () => {
     if (!csrf || !state || pending) return;
     pending = true; render(state);
-    const errorBox = document.getElementById('app-error') || document.getElementById('air-error');
+    const errorBox = document.getElementById('app-error') || document.getElementById('air-error') || document.getElementById('page-error');
     const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch('/admin/api/broadcast', {signal:controller.signal,method:'POST',cache:'no-store',credentials:'same-origin',headers:{'content-type':'application/json','x-vachacast-csrf':csrf},body:JSON.stringify({paused:!state.paused,revision:state.revision})});

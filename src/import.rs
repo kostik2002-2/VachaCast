@@ -295,6 +295,24 @@ fn do_import(
         duration,
         path,
     };
+    let convert = if codec == "mp3" {
+        ensure!(
+            stream["sample_rate"]
+                .as_str()
+                .and_then(|v| v.parse::<u32>().ok())
+                .unwrap_or_default()
+                >= 44100,
+            "Low MP3 sample rate"
+        );
+        let shape = mp3::scan(&fs::read(original)?)?;
+        ensure!(
+            shape.channels == 2 && shape.sample_rate >= 44100,
+            "MP3 requires 44.1 kHz or higher and stereo"
+        );
+        shape.sample_rate != 44100
+    } else {
+        true
+    };
     let queued = on_probe(&t);
     let id = &t.id;
     let src = original.to_str().context("UTF-8 path")?;
@@ -317,7 +335,7 @@ fn do_import(
         ],
     )?;
     let ready = job.join("ready.mp3");
-    if codec == "flac" {
+    if convert {
         run(
             "ffmpeg",
             &[
@@ -352,7 +370,7 @@ fn do_import(
     let parsed = mp3::scan(&data)?;
     ensure!(
         parsed.sample_rate == 44100 && parsed.channels == 2,
-        "Copy mode requires 44.1 kHz stereo MP3 320 CBR; resampling existing MP3 is never automatic"
+        "Expected 44.1 kHz stereo MP3 320 CBR after import"
     );
     ensure!(
         (parsed.duration() - duration).abs() <= 0.15,
