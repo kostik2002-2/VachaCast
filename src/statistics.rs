@@ -142,7 +142,10 @@ fn client_ip(peer: IpAddr, headers: &HeaderMap, trusted: &[IpAddr]) -> IpAddr {
 fn audio_request(method: &Method, path: &str) -> bool {
     method == Method::GET
         && (path == "/listen/vachacast/radio.mp3"
-            || path == "/listen/pomexa/radio.mp3"
+            || path
+                .strip_prefix("/listen/")
+                .and_then(|s| s.strip_suffix("/radio.mp3"))
+                .is_some_and(|id| !id.is_empty() && !id.contains('/'))
             || path
                 .strip_prefix("/hls/")
                 .or_else(|| path.strip_prefix("/radio/hls/"))
@@ -205,7 +208,7 @@ mod tests {
     use super::*;
     #[test]
     fn audio_only_and_forwarded_trust() {
-        assert!(!audio_request(&Method::HEAD, "/listen/pomexa/radio.mp3"));
+        assert!(!audio_request(&Method::HEAD, "/listen/demo/radio.mp3"));
         assert!(!audio_request(&Method::GET, "/hls/live.m3u8"));
         assert!(audio_request(&Method::GET, "/hls/a-123.mp3"));
         let peer = "127.0.0.1".parse().unwrap();

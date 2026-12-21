@@ -1,7 +1,7 @@
 /* Bounded, memory-only compressed segment reserve for the private HLS test.
  * MSE remains short; the downloaded MP3 reserve is measured separately.
  * No Service Worker, persistent storage, or synthetic future audio. */
-window.PomexaSegmentCache = {
+window.VachaCastSegmentCache = {
   create(Hls) {
     const entries = new Map();
     const manifestUrl = new URL('/hls/live.m3u8', location.href).href;
@@ -11,7 +11,7 @@ window.PomexaSegmentCache = {
     const urlKey = url => new URL(url, location.href).href;
     function put(url, data) {
       if (!active) return;
-      window.PomexaPlaybackView?.ingest(url,data);
+      window.VachaCastPlaybackView?.ingest(url,data);
       url = urlKey(url);
       const size = typeof data === 'string' ? data.length * 2 : data.byteLength;
       const previous = entries.get(url);

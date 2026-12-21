@@ -3,7 +3,7 @@ const {parseTimeline,selectCue}=require('./playback-view.js');
 const song={id:'a'.repeat(64),title:'Проверка',artist:'Группа',album:'Album',art:'/covers/'+'a'.repeat(64)+'.webp'};
 const event={play_id:12,played_at:100,duration:31,offset_seconds:0,elapsed_seconds:12,song};
 function tag(value){
- const owner=Buffer.from('org.pomexa.timeline.v1\0');
+ const owner=Buffer.from('org.vachacast.timeline.v1\0');
  const payload=Buffer.concat([owner,Buffer.from(JSON.stringify(value))]);
  const frame=Buffer.alloc(10);frame.write('PRIV');frame.writeUInt32BE(payload.length,4);
  const size=payload.length+10,header=Buffer.from([73,68,51,3,0,0,(size>>21)&127,(size>>14)&127,(size>>7)&127,size&127]);

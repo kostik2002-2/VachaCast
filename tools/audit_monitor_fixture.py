@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix='vachacast-audit-browser-') as folder:
    except (BrokenPipeError,ConnectionResetError):pass
  upstream=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=upstream.serve_forever,daemon=True).start()
  with socket.socket() as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
- password=secrets.token_hex(24);cached=Path.home()/'.local/share/pomexa-build'
+ password=secrets.token_hex(24);cached=Path.home()/'.local/share/vachacast-build'
  env={**os.environ,'PATH':str(cached/'bin')+':'+os.environ['PATH'],'VACHACAST_DATA':str(data),'VACHACAST_SITE':str(root/'site'),'VACHACAST_BIND':f'127.0.0.1:{port}','VACHACAST_ICECAST':f'127.0.0.1:{upstream.server_port}','VACHACAST_SOURCE_PASSWORD':secrets.token_hex(24),'VACHACAST_ADMIN_PASSWORD':password,'VACHACAST_ADMIN_SECURE_COOKIE':'false'}
  subprocess.run([str(binary),'check'],env=env,check=True,capture_output=True)
  with sqlite3.connect(data/'vachacast.sqlite3') as db:

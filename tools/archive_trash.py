@@ -11,7 +11,7 @@ def inventory(root, days, destination=None):
     if days < 1:
         raise ValueError("Choose at least one full day")
     root = root.resolve(strict=True)
-    databases = [root / n for n in ("vachacast.sqlite3", "pomexa.sqlite3")
+    databases = [root / n for n in ("vachacast.sqlite3",)
                  if (root / n).exists()]
     trash = root / "trash"
     if len(databases) != 1 or databases[0].is_symlink() or trash.is_symlink():

@@ -32,28 +32,28 @@ const context={
  requestAnimationFrame:fn=>schedule(fn,1000/144-(now%(1000/144))+0.00001),
  cancelAnimationFrame:n=>jobs.delete(n),setTimeout:(fn,delay)=>schedule(fn,Math.max(1,delay)),clearTimeout:n=>jobs.delete(n),
  addEventListener:listener(windowEvents),
- RadioPomexaAuroraAnalyser:{context:{state:'running'},getByteTimeDomainData(array){analyserReads++;array.fill(148);}}
+ RadioVachaCastAuroraAnalyser:{context:{state:'running'},getByteTimeDomainData(array){analyserReads++;array.fill(148);}}
 };
 context.window=context;vm.createContext(context);
 vm.runInContext(fs.readFileSync(require.resolve('./aurora-renderer.js'),'utf8'),context);
 assert.equal(jobs.size,0,'booting scene must not animate');
-booting=false;emit(windowEvents,'pomexa-ready');emit(windowEvents,'pomexa-ready');
+booting=false;emit(windowEvents,'vachacast-ready');emit(windowEvents,'vachacast-ready');
 assert.equal(jobs.size,1,'duplicate ready events cannot create two render loops');
 advance(1000);
-const playing=context.RadioPomexaAuroraMonitor.frames;
+const playing=context.RadioVachaCastAuroraMonitor.frames;
 assert.ok(playing>=20&&playing<=31,playing);
 assert.ok(gradients<80,'gradients must be cached rather than allocated per strand');
 assert.ok(analyserReads>0&&draws>0,'renderer must still respond to real analyser data');
-assert.equal(context.RadioPomexaAuroraMonitor.mode,'live');
-audio.paused=true;emit(audioEvents,'pause');const pausedStart=context.RadioPomexaAuroraMonitor.frames;
-advance(1000);assert.ok(context.RadioPomexaAuroraMonitor.frames-pausedStart<=11);
-hidden=true;emit(documentEvents,'visibilitychange');const stopped=context.RadioPomexaAuroraMonitor.frames;
-advance(2000);assert.equal(context.RadioPomexaAuroraMonitor.frames,stopped);assert.equal(jobs.size,0);
+assert.equal(context.RadioVachaCastAuroraMonitor.mode,'live');
+audio.paused=true;emit(audioEvents,'pause');const pausedStart=context.RadioVachaCastAuroraMonitor.frames;
+advance(1000);assert.ok(context.RadioVachaCastAuroraMonitor.frames-pausedStart<=11);
+hidden=true;emit(documentEvents,'visibilitychange');const stopped=context.RadioVachaCastAuroraMonitor.frames;
+advance(2000);assert.equal(context.RadioVachaCastAuroraMonitor.frames,stopped);assert.equal(jobs.size,0);
 hidden=false;emit(documentEvents,'visibilitychange');advance(200);
 emit(windowEvents,'pagehide');emit(audioEvents,'pause');assert.equal(jobs.size,0,'pause during pagehide cannot restart rendering');
 advance(200);emit(windowEvents,'pageshow');advance(200);assert.ok(jobs.size>0);
-reduced.matches=true;reduced.onChange();const reducedStart=context.RadioPomexaAuroraMonitor.frames;
-advance(1000);assert.equal(context.RadioPomexaAuroraMonitor.frames-reducedStart,1);assert.equal(jobs.size,0);
+reduced.matches=true;reduced.onChange();const reducedStart=context.RadioVachaCastAuroraMonitor.frames;
+advance(1000);assert.equal(context.RadioVachaCastAuroraMonitor.frames-reducedStart,1);assert.equal(jobs.size,0);
 context.innerWidth=3840;context.innerHeight=2160;emit(windowEvents,'resize');advance(100);
 assert.ok(canvas.width*canvas.height<=2000000,'4K raster must respect the pixel budget');
 reduced.matches=false;reduced.onChange();audio.paused=false;emit(audioEvents,'playing');advance(1000);

@@ -3,7 +3,7 @@
 The Settings → Плеер сайта card now contains actual MP3 and HLS endpoint links,
 not the website/player URL. Each link displays the complete current-origin URL,
 opens separately with noopener, and has a labelled Copy button. Paths remain
-`/listen/pomexa/radio.mp3` and `/hls/live.m3u8`. No configured station hostname,
+`/listen/vachacast/radio.mp3` and `/hls/live.m3u8`. No configured station hostname,
 new setting or endpoint is introduced. A loopback hint identifies the test
 address as local; a public deployment uses its own origin and needs external
 reachability for aggregators.

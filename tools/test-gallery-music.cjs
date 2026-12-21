@@ -24,7 +24,7 @@ assert.equal(reportedCount({current:2,measurement:'active_audio_clients'},'hls')
 for(const value of [null,{}, {total_all_transports:-1},{total_all_transports:'12'}])assert.equal(reportedCount(value,'hls'),null);
 
 function tag(events){
- const payload=Buffer.concat([Buffer.from('org.pomexa.timeline.v1\0'),Buffer.from(JSON.stringify({schema_version:1,events}))]);
+ const payload=Buffer.concat([Buffer.from('org.vachacast.timeline.v1\0'),Buffer.from(JSON.stringify({schema_version:1,events}))]);
  const frame=Buffer.alloc(10);frame.write('PRIV');frame.writeUInt32BE(payload.length,4);
  const size=payload.length+10;
  return Buffer.concat([Buffer.from([73,68,51,3,0,0,(size>>21)&127,(size>>14)&127,(size>>7)&127,size&127]),frame,payload]);
@@ -41,7 +41,7 @@ const context={Uint8Array,DataView,TextDecoder,URL,AbortController,DOMException,
  }};
 context.window=context;vm.createContext(context);
 vm.runInContext(fs.readFileSync(require.resolve('./playback-view.js'),'utf8'),context);
-const api=context.PomexaPlaybackView;
+const api=context.VachaCastPlaybackView;
 const actualIds=view=>Array.from(ids(view));
 (async()=>{
  // An initial page opened during a jingle must already show a musical center.

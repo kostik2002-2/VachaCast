@@ -11,4 +11,3 @@ admin/vendor/**
 !admin/vendor/hls.LICENSE
 !artifacts/
 artifacts/**
-!artifacts/pomexa-engine

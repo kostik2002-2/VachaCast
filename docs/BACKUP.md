@@ -1,6 +1,6 @@
 # Backup, restore and migration
 
-SQLite runs in WAL mode. New installations use `vachacast.sqlite3`; upgraded installations may retain `pomexa.sqlite3`. Do not rename an existing database or separate it from its WAL files. See [NAMING.md](NAMING.md). Never copy a live `vachacast.sqlite3` alone and ignore its
+SQLite runs in WAL mode. New installations use `vachacast.sqlite3`. Do not rename an existing database or separate it from its WAL files. See [NAMING.md](NAMING.md). Never copy a live `vachacast.sqlite3` alone and ignore its
 WAL. Use the implemented Online Backup API:
 
 ```sh

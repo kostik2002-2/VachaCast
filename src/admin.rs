@@ -152,14 +152,6 @@ fn cookie_token(headers: &HeaderMap) -> Option<&str> {
         .ok()?
         .split(';')
         .find_map(|part| part.trim().strip_prefix("vachacast_admin="))
-        .or_else(|| {
-            headers
-                .get(header::COOKIE)?
-                .to_str()
-                .ok()?
-                .split(';')
-                .find_map(|part| part.trim().strip_prefix("pomexa_admin="))
-        })
         .filter(|token| token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 fn same_origin(headers: &HeaderMap) -> bool {

@@ -1,6 +1,6 @@
 /* Audio cue reader shared by the private monitor; no playback controls. */
 (() => {
-  const owner = 'org.pomexa.timeline.v1';
+  const owner = 'org.vachacast.timeline.v1';
   function parseTimeline(data) {
     try {
       const b = new Uint8Array(data);

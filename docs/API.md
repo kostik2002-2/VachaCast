@@ -9,7 +9,7 @@ Optional authenticated administration and upload routes are documented in
 | Route | Response |
 |---|---|
 | `/api/nowplaying` | Current state, actual history, planned queue, transport status |
-| `/api/nowplaying/pomexa` | Same response; compatibility alias for the existing site |
+| `/api/nowplaying/{station}` | Same response; compatibility alias for the existing site |
 | `/api/history` | `{schema_version:1, items:[Play, …]}`, newest first, at most 10 |
 | `/api/upcoming` | `{schema_version:1, items:[PlannedPlay, …]}`, earliest first, at most 10 |
 | `/future.json` | Array of the same PlannedPlay objects, compatibility alias |
@@ -19,7 +19,7 @@ Optional authenticated administration and upload routes are documented in
 | `/listen/vachacast/radio.mp3` | Streaming HTTP MP3 proxy to this installation's Icecast |
 | `/hls/live.m3u8` | Live HLS media playlist, timestamped Packed Audio MP3 segments |
 | `/covers/<id>.webp` | Generated optimized artwork |
-| `/api/station/pomexa/art/<id>.webp` | Compatible artwork route; numeric station `1` is also an alias |
+| `/api/station/{station}/art/<id>.webp` | Compatible artwork route; numeric station `1` is also an alias |
 
 The schema is [config/api.schema.json](../config/api.schema.json). Route-specific
 definitions are `$defs.Nowplaying`, `History`, `Upcoming`, `Listeners`, `Status`.

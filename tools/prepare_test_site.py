@@ -5,26 +5,26 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def base_adapt_js(text):
  changes={
-  'function stopStream() {':"function stopStream() {\n    if(window.PomexaTest?.mode==='hls'){audio.pause();return;}",
-  'function retryStream() {':"function retryStream() {\n    if(window.PomexaTest?.mode==='hls')return;",
-  'async function playStream() {':"async function playStream() {\n    if(window.PomexaTest?.mode==='hls'){await audio.play().catch(()=>{});return;}",
-  'if (wantsAudio) stopStream(); });':"if (wantsAudio && window.PomexaTest?.mode!=='hls') stopStream(); });",
+  'function stopStream() {':"function stopStream() {\n    if(window.VachaCastTest?.mode==='hls'){audio.pause();return;}",
+  'function retryStream() {':"function retryStream() {\n    if(window.VachaCastTest?.mode==='hls')return;",
+  'async function playStream() {':"async function playStream() {\n    if(window.VachaCastTest?.mode==='hls'){await audio.play().catch(()=>{});return;}",
+  'if (wantsAudio) stopStream(); });':"if (wantsAudio && window.VachaCastTest?.mode!=='hls') stopStream(); });",
  }
  for old,new in changes.items():assert text.count(old)==1,old;text=text.replace(old,new)
  return text
 def timeline_adapt_js(text):
  text=base_adapt_js(text)
  changes={
-  "const response = await fetch(API,{cache:'no-store',signal:controller.signal});\n      if (!response.ok) throw new Error('HTTP '+response.status);\n      const data = await response.json();": "const playbackMode=window.PomexaTest?.mode||'direct';\n      let data;\n      if(playbackMode==='hls')data=window.PomexaPlaybackView.snapshot();\n      else{const response=await fetch(API,{cache:'no-store',signal:controller.signal});if(!response.ok)throw new Error('HTTP '+response.status);data=await response.json();}",
-  'async function futureSongs(data, current, playedAt, signal) {': "async function futureSongs(data, current, playedAt, signal) {\n    if(window.PomexaTest?.mode==='hls')return dedupe((data.upcoming||[]).map(row=>row.song),current).slice(0,2);",
-  'if (typeof art !== \'string\' || !art) return fallback;': "if (typeof art !== 'string' || !art) return fallback;\n    if(window.PomexaPlaybackView?.isArtworkURL(art))return art;",
-  "if (/^https?:$/.test(url.protocol)) art = url.href;": "if (/^https?:$/.test(url.protocol)||window.PomexaPlaybackView?.isArtworkURL(candidate)) art = url.href;",
-  'if (controller.signal.aborted || document.hidden) return;': "if (controller.signal.aborted || document.hidden || playbackMode!==(window.PomexaTest?.mode||'direct')) return;",
-  "status.textContent = (jingle ?": "status.textContent = window.PomexaTest?.mode==='hls' ? window.PomexaPlaybackView.statusText() : (jingle ?",
-  'const elapsed=Math.min(trackDuration,trackElapsed+(Date.now()-trackStart)/1000);': "const delayed=window.PomexaTest?.mode==='hls'?window.PomexaPlaybackView.progress():null;\n    const elapsed=delayed?delayed.elapsed:Math.min(trackDuration,trackElapsed+(Date.now()-trackStart)/1000);\n    const duration=delayed?delayed.duration:trackDuration;",
+  "const response = await fetch(API,{cache:'no-store',signal:controller.signal});\n      if (!response.ok) throw new Error('HTTP '+response.status);\n      const data = await response.json();": "const playbackMode=window.VachaCastTest?.mode||'direct';\n      let data;\n      if(playbackMode==='hls')data=window.VachaCastPlaybackView.snapshot();\n      else{const response=await fetch(API,{cache:'no-store',signal:controller.signal});if(!response.ok)throw new Error('HTTP '+response.status);data=await response.json();}",
+  'async function futureSongs(data, current, playedAt, signal) {': "async function futureSongs(data, current, playedAt, signal) {\n    if(window.VachaCastTest?.mode==='hls')return dedupe((data.upcoming||[]).map(row=>row.song),current).slice(0,2);",
+  'if (typeof art !== \'string\' || !art) return fallback;': "if (typeof art !== 'string' || !art) return fallback;\n    if(window.VachaCastPlaybackView?.isArtworkURL(art))return art;",
+  "if (/^https?:$/.test(url.protocol)) art = url.href;": "if (/^https?:$/.test(url.protocol)||window.VachaCastPlaybackView?.isArtworkURL(candidate)) art = url.href;",
+  'if (controller.signal.aborted || document.hidden) return;': "if (controller.signal.aborted || document.hidden || playbackMode!==(window.VachaCastTest?.mode||'direct')) return;",
+  "status.textContent = (jingle ?": "status.textContent = window.VachaCastTest?.mode==='hls' ? window.VachaCastPlaybackView.statusText() : (jingle ?",
+  'const elapsed=Math.min(trackDuration,trackElapsed+(Date.now()-trackStart)/1000);': "const delayed=window.VachaCastTest?.mode==='hls'?window.VachaCastPlaybackView.progress():null;\n    const elapsed=delayed?delayed.elapsed:Math.min(trackDuration,trackElapsed+(Date.now()-trackStart)/1000);\n    const duration=delayed?delayed.duration:trackDuration;",
   'durationLabel.textContent=displayTime(trackDuration);': 'durationLabel.textContent=displayTime(duration);',
   "progressFill.style.width=(trackDuration?Math.max(0,Math.min(100,elapsed/trackDuration*100)):0)+'%';": "progressFill.style.width=(duration?Math.max(0,Math.min(100,elapsed/duration*100)):0)+'%';",
-  'let vizContext;': 'window.RadioPomexaRefresh=refresh;\n  window.RadioPomexaWantPlayback=()=>{wantsAudio=true;};\n  let vizContext;',
+  'let vizContext;': 'window.RadioVachaCastRefresh=refresh;\n  window.RadioVachaCastWantPlayback=()=>{wantsAudio=true;};\n  let vizContext;',
  }
  for old,new in changes.items():assert text.count(old)==1,old;text=text.replace(old,new)
  return text
@@ -32,10 +32,10 @@ def adapt_js(text):
  text=timeline_adapt_js(text)
  old='const syncStitchPlayer=()=>{'
  assert text.count(old)==1
- return text.replace(old,"for(const event of ['timeupdate','seeking','seeked','pause','playing'])audio.addEventListener(event,()=>{if(window.PomexaTest?.mode==='hls'){updateStitchProgress();status.textContent=window.PomexaPlaybackView.statusText();}});\n  "+old)
+ return text.replace(old,"for(const event of ['timeupdate','seeking','seeked','pause','playing'])audio.addEventListener(event,()=>{if(window.VachaCastTest?.mode==='hls'){updateStitchProgress();status.textContent=window.VachaCastPlaybackView.statusText();}});\n  "+old)
 def owner_policy_adapt_js(text):
  if 'if(window.VachaCastPlayback){++playAttempt;' in text:return text
- changes=[("    if(window.PomexaTest?.mode==='hls'){audio.pause();return;}", '    if(window.VachaCastPlayback){++playAttempt;clearTimeout(retryTimer);retryTimer=0;window.VachaCastPlayback.stop();syncStitchPlayer();return;}'), ("    if(window.PomexaTest?.mode==='hls'){await audio.play().catch(()=>{});return;}\n", "    if(window.VachaCastPlayback){\n      if(!wantsAudio)return;\n      const attempt=++playAttempt;\n      try{await window.VachaCastPlayback.play();if(attempt===playAttempt && !window.VachaCastPlayback.state.waiting){retryAttempt=0;button.removeAttribute('aria-busy');syncStitchPlayer();}void startViz();}\n      catch(error){if(attempt!==playAttempt || !wantsAudio)return;button.removeAttribute('aria-busy');if(error.name==='NotAllowedError'){wantsAudio=false;window.VachaCastPlayback.stop();syncStitchPlayer();}else{status.textContent=error.message;retryStream();}}\n      return;\n    }\n"), ('status.textContent=window.PomexaPlaybackView.statusText();', 'status.textContent=window.VachaCastPlayback?.state.waiting?window.VachaCastPlayback.state.message:window.PomexaPlaybackView.statusText();'), ("status.textContent = window.PomexaTest?.mode==='hls' ? window.PomexaPlaybackView.statusText()", "status.textContent = window.VachaCastPlayback?.state.waiting ? window.VachaCastPlayback.state.message : window.PomexaTest?.mode==='hls' ? window.PomexaPlaybackView.statusText()"), ("  audio.addEventListener('ended', retryStream);", "  audio.addEventListener('ended', retryStream);\n  window.addEventListener('vachacast-playback-error',()=>{wantsAudio=false;window.VachaCastPlayback.stop();syncStitchPlayer();});")]
+ changes=[("    if(window.VachaCastTest?.mode==='hls'){audio.pause();return;}", '    if(window.VachaCastPlayback){++playAttempt;clearTimeout(retryTimer);retryTimer=0;window.VachaCastPlayback.stop();syncStitchPlayer();return;}'), ("    if(window.VachaCastTest?.mode==='hls'){await audio.play().catch(()=>{});return;}\n", "    if(window.VachaCastPlayback){\n      if(!wantsAudio)return;\n      const attempt=++playAttempt;\n      try{await window.VachaCastPlayback.play();if(attempt===playAttempt && !window.VachaCastPlayback.state.waiting){retryAttempt=0;button.removeAttribute('aria-busy');syncStitchPlayer();}void startViz();}\n      catch(error){if(attempt!==playAttempt || !wantsAudio)return;button.removeAttribute('aria-busy');if(error.name==='NotAllowedError'){wantsAudio=false;window.VachaCastPlayback.stop();syncStitchPlayer();}else{status.textContent=error.message;retryStream();}}\n      return;\n    }\n"), ('status.textContent=window.VachaCastPlaybackView.statusText();', 'status.textContent=window.VachaCastPlayback?.state.waiting?window.VachaCastPlayback.state.message:window.VachaCastPlaybackView.statusText();'), ("status.textContent = window.VachaCastTest?.mode==='hls' ? window.VachaCastPlaybackView.statusText()", "status.textContent = window.VachaCastPlayback?.state.waiting ? window.VachaCastPlayback.state.message : window.VachaCastTest?.mode==='hls' ? window.VachaCastPlaybackView.statusText()"), ("  audio.addEventListener('ended', retryStream);", "  audio.addEventListener('ended', retryStream);\n  window.addEventListener('vachacast-playback-error',()=>{wantsAudio=false;window.VachaCastPlayback.stop();syncStitchPlayer();});")]
  for old,new in changes:
   assert text.count(old)==1,old
   text=text.replace(old,new,1)

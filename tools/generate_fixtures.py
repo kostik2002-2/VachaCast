@@ -9,7 +9,7 @@ def main():
   run('-f','lavfi','-i',f'color=c={color}:s=600x600','-frames:v','1','-threads','1',cover)
   audio=f'aevalsrc=0.07*sin(2*PI*{freq}*t)+0.04*sin(2*PI*{freq*1.5}*t)|0.07*sin(2*PI*{freq}*t)+0.04*sin(2*PI*{freq*2}*t):s=44100:d={duration}'
   ext='flac' if i==0 else 'mp3';codec=['-c:a','flac'] if i==0 else ['-c:a','libmp3lame','-b:a','320k']
-  run('-f','lavfi','-i',audio,'-i',cover,'-map','0:a','-map','1:v','-disposition:v','attached_pic',*codec,'-c:v','png','-metadata',f'artist=Pomexa Test {i+1}','-metadata',f'title=Synthetic chord {freq} Hz','-metadata','album=Engine laboratory',a.destination/f'test-{i}.{ext}')
+  run('-f','lavfi','-i',audio,'-i',cover,'-map','0:a','-map','1:v','-disposition:v','attached_pic',*codec,'-c:v','png','-metadata',f'artist=VachaCast Test {i+1}','-metadata',f'title=Synthetic chord {freq} Hz','-metadata','album=Engine laboratory',a.destination/f'test-{i}.{ext}')
  source=a.destination/'test-1.mp3'
  for name,options in [('invalid-192.mp3',['-b:a','192k']),('invalid-vbr.mp3',['-q:a','2'])]:
   run('-i',source,'-map','0:a','-c:a','libmp3lame',*options,a.destination/name)

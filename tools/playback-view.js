@@ -1,6 +1,6 @@
 /* Metadata is carried inside the same immutable MP3 segments as the audio. */
 (() => {
-  const owner = 'org.pomexa.timeline.v1';
+  const owner = 'org.vachacast.timeline.v1';
   function parseTimeline(data) {
     try {
       const b = new Uint8Array(data);
@@ -73,7 +73,7 @@
     }
   }
   function queueCover(path) {
-    if(!active || !/^\/(?:api\/station\/(?:pomexa|1)\/art\/|covers\/)[a-f0-9]{64}\.webp$/.test(path) || covers.has(path) || pending.has(path))return;
+    if(!active || !/^\/(?:api\/station\/(?:vachacast|1)\/art\/|covers\/)[a-f0-9]{64}\.webp$/.test(path) || covers.has(path) || pending.has(path))return;
     pending.add(path);jobs.push(path);pump();
   }
   function artwork(song) {
@@ -179,11 +179,11 @@
     },
     debug(){const cue=current()||retained?.cue;return cue?{play_id:cue.play_id,title:cue.song.title,artist:cue.song.artist,elapsed:cue.elapsed,duration:cue.duration,cover_cached:covers.has(cue.song.art),media_time:audio.currentTime}:null;}
   };
-  window.PomexaPlaybackView=api;
+  window.VachaCastPlaybackView=api;
   setInterval(()=>{
-    if(window.PomexaTest?.mode!=='hls')return;
+    if(window.VachaCastTest?.mode!=='hls')return;
     const cue=current(), next=cue?.play_id||'pending';
-    if(window.PomexaTest)PomexaTest.metadata=api.debug();
-    if(next!==previousKey && !window.RadioPomexaIsShifting?.()){previousKey=next;void window.RadioPomexaRefresh?.();}
+    if(window.VachaCastTest)VachaCastTest.metadata=api.debug();
+    if(next!==previousKey && !window.RadioVachaCastIsShifting?.()){previousKey=next;void window.RadioVachaCastRefresh?.();}
   },200);
 })();

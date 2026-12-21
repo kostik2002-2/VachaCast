@@ -9,7 +9,7 @@ def main():
  def request(path):
   started=time.monotonic()
   with urllib.request.urlopen(a.url+path,timeout=10) as r:return r.status,dict(r.headers),r.read(),time.monotonic()-started
- for route,name in [('api/nowplaying','Nowplaying'),('api/nowplaying/pomexa','Nowplaying'),('api/history','History'),('api/upcoming','Upcoming'),('api/listeners','Listeners'),('api/status','Status')]:
+ for route,name in [('api/nowplaying','Nowplaying'),('api/nowplaying/demo','Nowplaying'),('api/history','History'),('api/upcoming','Upcoming'),('api/listeners','Listeners'),('api/status','Status')]:
   status,headers,body,elapsed=request(route);data=json.loads(body)
   validator=Draft202012Validator({**schema,'$ref':'#/$defs/'+name});validator.validate(data)
   assert status==200 and headers.get('cache-control',headers.get('Cache-Control'))=='no-store'

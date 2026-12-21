@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 function tag(events) {
   const payload = Buffer.concat([
-    Buffer.from('org.pomexa.timeline.v1\0'),
+    Buffer.from('org.vachacast.timeline.v1\0'),
     Buffer.from(JSON.stringify({schema_version: 1, events})),
   ]);
   const frame = Buffer.alloc(10);
@@ -40,7 +40,7 @@ const context = {Uint8Array, DataView, TextDecoder, URL, AbortController,
 context.window = context;
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(require.resolve('./playback-view.js'), 'utf8'), context);
-const api = context.PomexaPlaybackView;
+const api = context.VachaCastPlaybackView;
 const first = fragment(0, 0), second = fragment(1, 6);
 const hls = {latestLevelDetails: {fragments: [first, second]}};
 

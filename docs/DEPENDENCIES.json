@@ -507,7 +507,7 @@
       "repository": "https://github.com/rust-lang/pkg-config-rs"
     },
     {
-      "name": "pomexa-engine",
+      "name": "vachacast-engine",
       "version": "0.5.0",
       "license": "MIT",
       "license_file": null,

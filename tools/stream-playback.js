@@ -6,14 +6,14 @@
   const button=document.querySelector('#live-play'),status=document.querySelector('#live-status');
   const state={mode:'direct',bufferAhead:0,mediaBufferAhead:0,reserveAhead:0,cacheBytes:0,cacheSegments:0,waiting:true,message:'Получаем настройки плеера…'};
   // Retained for the existing timeline/gallery integration, not an interactive test mode.
-  window.PomexaTest=state;
+  window.VachaCastTest=state;
   let settings=null,ready=false,wanted=false,hls=null,reserve=null,native=false,nativeAligned=false;
   let request=null,timer=0,suspended=false,generation=0,lastRefresh=0,connecting=null,nativeTimer=0;
   function message(text){state.message=text;if(status)status.textContent=text;}
-  function busy(value){const was=state.waiting;state.waiting=value;if(value)button?.setAttribute('aria-busy','true');else button?.removeAttribute('aria-busy');if(was&&!value)void window.RadioPomexaRefresh?.();}
+  function busy(value){const was=state.waiting;state.waiting=value;if(value)button?.setAttribute('aria-busy','true');else button?.removeAttribute('aria-busy');if(was&&!value)void window.RadioVachaCastRefresh?.();}
   function reset({preserveView=false}={}){
-    window.PomexaPlaybackView?.stop({preserveView});
-    generation++;connecting=null;clearTimeout(nativeTimer);hls?.destroy();hls=null;window.PomexaHls=null;reserve?.stop();reserve=null;
+    window.VachaCastPlaybackView?.stop({preserveView});
+    generation++;connecting=null;clearTimeout(nativeTimer);hls?.destroy();hls=null;window.VachaCastHls=null;reserve?.stop();reserve=null;
     native=false;nativeAligned=false;
     audio.pause();audio.removeAttribute('src');audio.load();
     Object.assign(state,{bufferAhead:0,mediaBufferAhead:0,reserveAhead:0,cacheBytes:0,cacheSegments:0});
@@ -47,10 +47,10 @@
       await audio.play();if(cycle===generation)busy(false);return;
     }
     if(native){nativeAligned=false;await alignNative();return;}
-    if(window.Hls?.isSupported() && window.PomexaSegmentCache){
-      reserve=window.PomexaSegmentCache.create(window.Hls);
+    if(window.Hls?.isSupported() && window.VachaCastSegmentCache){
+      reserve=window.VachaCastSegmentCache.create(window.Hls);
       hls=new window.Hls({loader:reserve.Loader,enableWorker:true,startPosition:-1,maxBufferLength:120,maxMaxBufferLength:180,maxBufferSize:8*1024*1024,backBufferLength:15,liveSyncDuration:settings.delay_seconds,liveMaxLatencyDuration:Infinity,maxLiveSyncPlaybackRate:1});
-      window.PomexaHls=hls;window.PomexaPlaybackView?.start(hls);reserve.start();
+      window.VachaCastHls=hls;window.VachaCastPlaybackView?.start(hls);reserve.start();
       hls.on(window.Hls.Events.ERROR,(_event,data)=>{
         if(!data.fatal || cycle!==generation)return;
         if(!ready){busy(true);message('Накапливаем запас HLS…');}
@@ -76,12 +76,12 @@
       const response=await fetch('/api/playback',{cache:'no-store',signal:AbortSignal.timeout(6000)});
       if(!response.ok)throw new Error('Не удалось получить настройки плеера.');
       const value=await response.json();
-      if(!['mp3','hls'].includes(value.settings?.mode) || value.delay_seconds!==(value.settings.mode==='hls'?600:0) || !['/listen/vachacast/radio.mp3','/listen/pomexa/radio.mp3'].includes(value.mp3) || value.hls!=='/hls/live.m3u8')throw new Error('Некорректные настройки плеера.');
+      if(!['mp3','hls'].includes(value.settings?.mode) || value.delay_seconds!==(value.settings.mode==='hls'?600:0) || !['/listen/vachacast/radio.mp3'].includes(value.mp3) || value.hls!=='/hls/live.m3u8')throw new Error('Некорректные настройки плеера.');
       const changed=settings && settings.mode!==value.settings.mode,wasReady=ready;
       if(changed || (settings?.mode==='hls' && ready && !value.ready))reset();
       settings={...value.settings,delay_seconds:value.delay_seconds,mp3:value.mp3,hls:value.hls};ready=value.ready===true;lastRefresh=Date.now();
       state.mode=settings.mode==='hls'?'hls':'direct';document.documentElement.dataset.playbackMode=settings.mode;
-      if(changed)void window.RadioPomexaRefresh?.();
+      if(changed)void window.RadioVachaCastRefresh?.();
       window.dispatchEvent(new CustomEvent('vachacast-playback-policy',{detail:{mode:settings.mode,delay_seconds:settings.delay_seconds,ready}}));
       if(wanted && (changed || (!wasReady && ready)))void start().catch(failed);
     })().finally(()=>{request=null;});return request;

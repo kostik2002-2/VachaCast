@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def api(url):
  with urllib.request.urlopen(url,timeout=5) as r:return json.load(r)
 def state(page):
- return page.evaluate('''()=>{const a=document.querySelector('audio');return {time:a.currentTime,paused:a.paused,readyState:a.readyState,error:a.error?.message||null,src:a.currentSrc,bufferAhead:window.PomexaTest?.bufferAhead||0,mediaBufferAhead:window.PomexaTest?.mediaBufferAhead||0,reserveAhead:window.PomexaTest?.reserveAhead||0,cacheBytes:window.PomexaTest?.cacheBytes||0,events:window.PomexaTest?.events||[]}}''')
+ return page.evaluate('''()=>{const a=document.querySelector('audio');return {time:a.currentTime,paused:a.paused,readyState:a.readyState,error:a.error?.message||null,src:a.currentSrc,bufferAhead:window.VachaCastTest?.bufferAhead||0,mediaBufferAhead:window.VachaCastTest?.mediaBufferAhead||0,reserveAhead:window.VachaCastTest?.reserveAhead||0,cacheBytes:window.VachaCastTest?.cacheBytes||0,events:window.VachaCastTest?.events||[]}}''')
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('mode',choices=['smoke','offline','background','status']);parser.add_argument('--url',default='http://127.0.0.1:19880/');parser.add_argument('--channel',default='chrome');parser.add_argument('--offline-seconds',type=int,default=600);a=parser.parse_args()
  private=ROOT/'private';private.mkdir(exist_ok=True);progress=private/'browser-progress.json'
@@ -36,7 +36,7 @@ def main():
     report['mobile_layout']=page.evaluate('({width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth,cards:document.querySelectorAll(".cover").length})');assert not report['mobile_layout']['overflow']
     page.screenshot(path=str(private/'prototype-mobile.png'))
     page.select_option('#engine-mode','hls');page.wait_for_timeout(3000)
-    page.wait_for_function("PomexaTest.mode==='hls'&&!document.querySelector('audio').paused&&document.querySelector('audio').currentTime>1",timeout=30000)
+    page.wait_for_function("VachaCastTest.mode==='hls'&&!document.querySelector('audio').paused&&document.querySelector('audio').currentTime>1",timeout=30000)
     first=state(page);page.wait_for_timeout(12000);last=state(page);assert last['time']-first['time']>10 and last['error'] is None,(first,last)
     report['hls']={'first':first,'last':last};report['page_errors']=errors;assert not errors,errors
    else:

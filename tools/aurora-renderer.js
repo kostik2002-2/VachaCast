@@ -1,6 +1,6 @@
 /* Audio-reactive curtains: cached gradient sprites and bounded redraw work. */
 (() => {
-  const canvas=document.getElementById('pomexa-aurora-canvas');
+  const canvas=document.getElementById('vachacast-aurora-canvas');
   if(!canvas)return;
   const ctx=canvas.getContext('2d',{alpha:true});
   if(!ctx)return;
@@ -26,7 +26,7 @@
   });
   const lerp=(a,b,f)=>a+(b-a)*f;
   const waveform=new Uint8Array(1024);
-  const monitor={mode:'random',frames:0};window.RadioPomexaAuroraMonitor=monitor;
+  const monitor={mode:'random',frames:0};window.RadioVachaCastAuroraMonitor=monitor;
   const isPlaying=()=>!!audio&&!audio.paused&&!audio.ended;
   const targetFPS=()=>isPlaying()?30:10;
   const visible=()=>!suspended&&!document.hidden&&!document.documentElement.classList.contains('is-booting');
@@ -88,7 +88,7 @@
     targetLight+=((playing?.18:.08)-targetLight)*Math.min(1,dt*(playing?9:1));
     flash*=Math.exp(-dt*(playing?13:17));idlePhase+=dt*.37;
     let drive=playing?light:.82+.14*Math.sin(idlePhase),pulse=playing?flash:0;
-    const analyser=window.RadioPomexaAuroraAnalyser;
+    const analyser=window.RadioVachaCastAuroraAnalyser;
     if(playing&&analyser&&analyser.context.state==='running'){
       analyser.getByteTimeDomainData(waveform);
       let sum=0;
@@ -132,7 +132,7 @@
   portraitLayout.addEventListener('change',resize);
   document.addEventListener('visibilitychange',()=>{stop();schedule();});
   addEventListener('pagehide',()=>{suspended=true;stop();});
-  addEventListener('pageshow',()=>{suspended=false;schedule();});addEventListener('pomexa-ready',schedule);
+  addEventListener('pageshow',()=>{suspended=false;schedule();});addEventListener('vachacast-ready',schedule);
   reduced.addEventListener('change',()=>{stop();schedule();});
   for(const event of ['playing','pause','ended'])audio?.addEventListener(event,()=>{stop();schedule();});
 })();

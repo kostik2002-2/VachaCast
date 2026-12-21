@@ -10,9 +10,9 @@ def main():
    context=browser.new_context();page=context.new_page();page.goto('http://127.0.0.1:19880/',wait_until='domcontentloaded')
    page.wait_for_function("document.documentElement.classList.contains('is-ready')",timeout=30000)
    page.select_option('#engine-mode','hls')
-   page.wait_for_function("window.PomexaHls?.levels[0]?.details?.edge>60",timeout=30000)
-   page.evaluate("()=>{const h=PomexaHls;document.querySelector('audio').currentTime=h.levels[0].details.edge-25}")
-   page.wait_for_function("PomexaTest.mediaBufferAhead>12&&!document.querySelector('audio').paused",timeout=30000)
+   page.wait_for_function("window.VachaCastHls?.levels[0]?.details?.edge>60",timeout=30000)
+   page.evaluate("()=>{const h=VachaCastHls;document.querySelector('audio').currentTime=h.levels[0].details.edge-25}")
+   page.wait_for_function("VachaCastTest.mediaBufferAhead>12&&!document.querySelector('audio').paused",timeout=30000)
    before=state(page);assert 5<before['bufferAhead']<45,before
    started=time.monotonic();context.set_offline(True);page.wait_for_timeout(70000);after=state(page)
    assert 8<after['time']-before['time']<45,(before,after)

@@ -46,7 +46,7 @@ fn timeline(data: &[u8]) -> Option<(usize, Value)> {
         }
         if &data[at..at + 4] == b"PRIV"
             && let Some(raw) =
-                data[at + 10..at + 10 + size].strip_prefix(b"org.pomexa.timeline.v1\0")
+                data[at + 10..at + 10 + size].strip_prefix(b"org.vachacast.timeline.v1\0")
         {
             let value: Value = serde_json::from_slice(raw).ok()?;
             if value["schema_version"] != 1 {
@@ -324,7 +324,7 @@ mod tests {
     #[test]
     fn standard_fields_preserve_private_cues_and_audio() {
         let song = json!({"artist":"Группа 🎸","title":"Песня","album":"Альбом"});
-        let mut p = b"org.pomexa.timeline.v1\0".to_vec();
+        let mut p = b"org.vachacast.timeline.v1\0".to_vec();
         p.extend(
             serde_json::to_vec(&json!({"schema_version":1,"events":[{"song":song}]})).unwrap(),
         );

@@ -136,7 +136,7 @@ class Agent:
   else:require(value["version"] is None,"Unexpected check version")
   return value
  def database(self):
-  paths=[self.root/"data"/name for name in ["vachacast.sqlite3","pomexa.sqlite3"] if (self.root/"data"/name).exists()]
+  paths=[self.root/"data"/name for name in ["vachacast.sqlite3"] if (self.root/"data"/name).exists()]
   require(len(paths)==1 and not paths[0].is_symlink() and paths[0].is_file(),"Unsafe database")
   return paths[0]
  def install(self,target):
@@ -242,7 +242,7 @@ class Agent:
   # The journal is written before stopping; a killed worker can safely repeat rollback.
   self.save("verifying","Восстанавливаем эфир после прерванного обновления")
   self.compose("stop","-t","20","engine")
-  require(journal["database"] in ["vachacast.sqlite3","pomexa.sqlite3"],"Invalid recovery database")
+  require(journal["database"] in ["vachacast.sqlite3"],"Invalid recovery database")
   database=self.root/"data"/journal["database"]
   require(not database.is_symlink(),"Unsafe recovery database")
   saved=backup/"database.sqlite3"

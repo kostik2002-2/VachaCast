@@ -2,7 +2,7 @@
 import json,os,secrets,socket,subprocess,sys,tarfile,tempfile,threading,time,urllib.request
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-build=Path.home()/'.local/share/pomexa-build';export=Path(sys.argv[1]);archive=Path(sys.argv[2])
+build=Path.home()/'.local/share/vachacast-build';export=Path(sys.argv[1]);archive=Path(sys.argv[2])
 with tempfile.TemporaryDirectory(prefix='vachacast-air-monitor-') as folder:
  root=Path(folder);data=root/'data';(data/'hls').mkdir(parents=True)
  with tarfile.open(archive,'r:gz') as tar:

@@ -25,7 +25,7 @@ pub fn cue(data: &[u8], offset: f64) -> Option<(i64, f64)> {
         }
         if &data[at..at + 4] == b"PRIV" {
             let frame = &data[at + 10..at + 10 + size];
-            let owner = b"org.pomexa.timeline.v1\0";
+            let owner = b"org.vachacast.timeline.v1\0";
             if let Some(raw) = frame.strip_prefix(owner) {
                 let value: Value = serde_json::from_slice(raw).ok()?;
                 if value["schema_version"] != 1 {
@@ -99,7 +99,7 @@ pub fn preview(root: &Path, delay: f64) -> Result<Option<(i64, f64)>> {
 mod tests {
     use super::*;
     fn tag(events: Value) -> Vec<u8> {
-        let mut payload = b"org.pomexa.timeline.v1\0".to_vec();
+        let mut payload = b"org.vachacast.timeline.v1\0".to_vec();
         payload.extend(
             serde_json::to_vec(&serde_json::json!({"schema_version":1,"events":events})).unwrap(),
         );

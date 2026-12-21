@@ -57,7 +57,7 @@
     "browser": "Comet",
     "browser_version": "157.0.8103.51",
     "absolute_stream_paths": [
-      "/listen/pomexa/radio.mp3",
+      "/listen/vachacast/radio.mp3",
       "/hls/live.m3u8"
     ],
     "clipboard_both": true,

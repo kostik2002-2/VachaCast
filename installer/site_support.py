@@ -122,8 +122,8 @@ def adapt_vachacast_site(dest, public_url=""):
     dest = Path(dest)
     files = {
         "js/app.js": [
-            ("const API = '/api/nowplaying/pomexa';", "const API = window.VachaCastSiteURL('/api/nowplaying');"),
-            ("const STREAM = '/listen/pomexa/radio.mp3';", "const STREAM = window.VachaCastSiteURL('/listen/vachacast/radio.mp3');"),
+            ("const API = '/api/nowplaying/vachacast';", "const API = window.VachaCastSiteURL('/api/nowplaying');"),
+            ("const STREAM = '/listen/vachacast/radio.mp3';", "const STREAM = window.VachaCastSiteURL('/listen/vachacast/radio.mp3');"),
             ("fetch('/future.json'", "fetch(window.VachaCastSiteURL('/future.json')"),
             ("new URL(art, location.origin)", "new URL(window.VachaCastSiteURL(art), location.origin)"),
         ],
@@ -152,11 +152,11 @@ def adapt_vachacast_site(dest, public_url=""):
                 raise SiteError("Неизвестная версия сайта: автоматическая адаптация остановлена (" + name + ")")
             text = text.replace(before, after)
         if name == "js/stream-playback.js":
-            for route in ("/listen/vachacast/radio.mp3", "/listen/pomexa/radio.mp3"):
+            for route in ("/listen/vachacast/radio.mp3",):
                 check = "value.mp3!==" + repr(route)
                 if text.count(check) > 1:
                     raise SiteError("Неоднозначная проверка адреса потока")
-                text = text.replace(check, "!['/listen/vachacast/radio.mp3','/listen/pomexa/radio.mp3'].includes(value.mp3)")
+                text = text.replace(check, "!['/listen/vachacast/radio.mp3'].includes(value.mp3)")
         prepared[p] = text
     index = (dest / "index.html").read_text(encoding="utf-8")
     if index.count("</head>") != 1 or "vachacast-site-base.js" in index:

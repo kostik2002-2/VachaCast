@@ -18,7 +18,7 @@ def main():
             args+=["--output",a.output.as_posix()]
         raise SystemExit(subprocess.run(args,cwd=root).returncode)
     home=Path.home()/".local/share"
-    compiler=home/"pomexa-build"
+    compiler=Path(os.environ.get("VACHACAST_TOOLCHAIN",home/"vachacast-build"))
     cache=home/"vachacast-audit-20261128"
     for required in [compiler/"toolchain/bin/cargo",compiler/"bin/zig-musl-cc",compiler/"bin/zig-ar",cache/"vendor",cache/"cargo-home"]:
         if not required.exists():p.error("Prepared local cache is missing: "+str(required)+". Use docs/BUILD.md for a normal Rust build.")

@@ -15,9 +15,9 @@ def tag(data,event):
   size=int.from_bytes(data[at+4:at+8],'big')
   if not size:break
   frame=data[at:at+10+size]
-  if not (frame[:4]==b'PRIV' and frame[10:].startswith(b'org.pomexa.timeline.v1\0')):frames.append(frame)
+  if not (frame[:4]==b'PRIV' and frame[10:].startswith(b'org.vachacast.timeline.v1\0')):frames.append(frame)
   at+=10+size
- payload=b'org.pomexa.timeline.v1\0'+json.dumps({'schema_version':1,'events':[event]}).encode()
+ payload=b'org.vachacast.timeline.v1\0'+json.dumps({'schema_version':1,'events':[event]}).encode()
  frames.append(b'PRIV'+struct.pack('>I',len(payload))+b'\0\0'+payload)
  body=b''.join(frames);n=len(body)
  return b'ID3\3\0\0'+bytes([(n>>21)&127,(n>>14)&127,(n>>7)&127,n&127])+body+data[end:]
@@ -51,7 +51,7 @@ def main():
      query=__import__('urllib.parse',fromlist=['parse_qs']).parse_qs(urlsplit(self.path).query)
      n=int(query.get('play_id',[21])[0])-1
      data=json.dumps({'now_playing':{**songs[n],'play_id':n+1},'song_history':list(reversed(songs[:n]))[:10],'upcoming':songs[n+1:n+11],'is_online':True}).encode();mime='application/json'
-    elif path=='/api/nowplaying/pomexa':data=json.dumps(direct).encode();mime='application/json'
+    elif path=='/api/nowplaying/vachacast':data=json.dumps(direct).encode();mime='application/json'
     elif path=='/future.json':data=json.dumps(songs[-3:]).encode();mime='application/json'
     elif path=='/hls/live.m3u8':data=manifest.encode();mime='application/vnd.apple.mpegurl'
     elif path.startswith('/hls/') and path[5:] in media:data=media[path[5:]];mime='audio/mpeg';counts['audio']+=1
@@ -77,43 +77,43 @@ def main():
      page.goto(base);page.wait_for_function('()=>document.documentElement.classList.contains("is-ready")',timeout=30000)
      expect(page.locator('#startup-loader')).to_be_hidden(timeout=20000)
      def gallery():
-      return page.locator('#pomexa-gallery .cover > img').evaluate_all('(els)=>els.map(e=>({src:e.currentSrc,alt:e.alt,art:e.dataset.art,ok:e.complete&&e.naturalWidth>0}))')
+      return page.locator('#vachacast-gallery .cover > img').evaluate_all('(els)=>els.map(e=>({src:e.currentSrc,alt:e.alt,art:e.dataset.art,ok:e.complete&&e.naturalWidth>0}))')
      page.wait_for_function('()=>VachaCastPlayback.policy()?.mode==="mp3"')
      if page.locator('#live-audio').evaluate('a=>a.paused'):page.locator('#live-play').click()
      page.wait_for_function('()=>!document.querySelector("#live-audio").paused&&document.querySelector("#live-audio").currentTime>.2')
      before=gallery();page.locator('#live-play').click();page.wait_for_timeout(5500)
      assert gallery()==before and all(row['ok'] for row in before)
      policy.update(mode='hls',revision=1);page.evaluate('VachaCastPlayback.refresh()');page.locator('#live-play').click()
-     page.wait_for_function('()=>!document.querySelector("#live-audio").paused&&PomexaPlaybackView.debug()?.cover_cached',timeout=30000)
-     page.wait_for_function('()=>[...document.querySelectorAll("#pomexa-gallery .cover>img")].every(e=>e.complete&&e.naturalWidth>0&&e.currentSrc.startsWith("blob:"))',timeout=20000)
-     page.wait_for_function('()=>!window.RadioPomexaIsShifting?.()')
+     page.wait_for_function('()=>!document.querySelector("#live-audio").paused&&VachaCastPlaybackView.debug()?.cover_cached',timeout=30000)
+     page.wait_for_function('()=>[...document.querySelectorAll("#vachacast-gallery .cover>img")].every(e=>e.complete&&e.naturalWidth>0&&e.currentSrc.startsWith("blob:"))',timeout=20000)
+     page.wait_for_function('()=>!window.RadioVachaCastIsShifting?.()')
      before=gallery();label=page.locator('#live-title').inner_text()
-     page.locator('#live-play').click();page.wait_for_function('()=>document.querySelector("#live-audio").paused&&!window.PomexaHls')
-     paused=page.evaluate('PomexaPlaybackView.progress()');after_stop_requests=counts['audio']
+     page.locator('#live-play').click();page.wait_for_function('()=>document.querySelector("#live-audio").paused&&!window.VachaCastHls')
+     paused=page.evaluate('VachaCastPlaybackView.progress()');after_stop_requests=counts['audio']
      page.wait_for_timeout(6000)
      assert gallery()==before and page.locator('#live-title').inner_text()==label
-     assert page.evaluate('PomexaPlaybackView.progress()')==paused and counts['audio']==after_stop_requests
+     assert page.evaluate('VachaCastPlaybackView.progress()')==paused and counts['audio']==after_stop_requests
      assert page.locator('#live-audio').get_attribute('src') is None
      for width in [1440,390]:
       page.set_viewport_size({'width':width,'height':1000});assert all(row['ok'] for row in gallery())
      page.screenshot(path=str(ROOT/'private/hls-stop-paused-390.png'))
-     old=page.evaluate('PomexaPlaybackView.debug().play_id')
+     old=page.evaluate('VachaCastPlaybackView.debug().play_id')
      # Resume must get a new timeline, while the stopped covers remain valid.
      page.locator('#live-play').click()
-     page.wait_for_function('()=>!document.querySelector("#live-audio").paused&&PomexaPlaybackView.debug()?.cover_cached',timeout=30000)
-     target=page.evaluate('()=>{const d=PomexaPlaybackView.debug();return document.querySelector("#live-audio").currentTime+d.duration-d.elapsed+1}')
+     page.wait_for_function('()=>!document.querySelector("#live-audio").paused&&VachaCastPlaybackView.debug()?.cover_cached',timeout=30000)
+     target=page.evaluate('()=>{const d=VachaCastPlaybackView.debug();return document.querySelector("#live-audio").currentTime+d.duration-d.elapsed+1}')
      page.locator('#live-audio').evaluate('(a,t)=>a.currentTime=t',target)
-     page.wait_for_function('id=>PomexaPlaybackView.debug()?.play_id!==id',arg=old,timeout=15000)
-     page.wait_for_function('()=>document.querySelector("#live-title").textContent.includes(PomexaPlaybackView.debug().title)',timeout=15000)
+     page.wait_for_function('id=>VachaCastPlaybackView.debug()?.play_id!==id',arg=old,timeout=15000)
+     page.wait_for_function('()=>document.querySelector("#live-title").textContent.includes(VachaCastPlaybackView.debug().title)',timeout=15000)
      assert all(row['ok'] for row in gallery())
      # Repeated stops, including reconnect while offline, must not revoke displayed URLs.
      page.locator('#live-play').click();page.wait_for_timeout(400);held=gallery()
-     ctx.set_offline(True);page.evaluate('RadioPomexaRefresh()');page.wait_for_timeout(1000);assert gallery()==held
+     ctx.set_offline(True);page.evaluate('RadioVachaCastRefresh()');page.wait_for_timeout(1000);assert gallery()==held
      ctx.set_offline(False);page.locator('#live-play').click()
      page.wait_for_function('()=>!document.querySelector("#live-audio").paused',timeout=30000)
      page.locator('#live-play').click();page.wait_for_timeout(1000);assert all(row['ok'] for row in gallery())
      page.evaluate('VachaCastPlayback.stop({preserveView:false})')
-     assert not page.evaluate('(src)=>PomexaPlaybackView.isArtworkURL(src)',before[0]['src'])
+     assert not page.evaluate('(src)=>VachaCastPlaybackView.isArtworkURL(src)',before[0]['src'])
      assert not errors,errors
      # A cold HLS load must keep the splash until every gallery image is decoded.
      policy.update(mode='hls',hold_covers=True);cover_gate.clear()
@@ -123,7 +123,7 @@ def main():
      assert not coldpage.evaluate('document.documentElement.classList.contains("is-ready")')
      policy['hold_covers']=False;cover_gate.set()
      expect(coldpage.locator('#startup-loader')).to_be_hidden(timeout=30000)
-     assert coldpage.locator('#pomexa-gallery .cover>img').evaluate_all('(els)=>els.length===5&&els.every(e=>e.complete&&e.naturalWidth>0&&!e.currentSrc.startsWith("data:"))')
+     assert coldpage.locator('#vachacast-gallery .cover>img').evaluate_all('(els)=>els.length===5&&els.every(e=>e.complete&&e.naturalWidth>0&&!e.currentSrc.startsWith("data:"))')
      coldpage.screenshot(path=str(ROOT/'private/gallery-startup-390.png'));cold.close()
      # An unavailable initial gallery keeps a recoverable splash, never blank cards.
      policy['gallery_error']=True;broken=browser.new_context();failure=broken.new_page()
@@ -134,7 +134,7 @@ def main():
      report.update(cold_hls_waits_for_all_five_images=True,slow_artwork_keeps_splash=True,startup_failure_retry=True)
      report.update(passed=True,browser_version=browser.version,actual_site_button=True,mp3_stopped_gallery_preserved=True,hls_stopped_gallery_preserved=True,all_five_covers_decoded=True,title_and_progress_preserved=True,hls_audio_and_prefetch_released=True,stop_over_poll_interval=True,resume_tracks_refresh=True,offline_stopped_gallery_preserved=True,repeated_stop_resume=True,explicit_cleanup_revokes_urls=True,widths=[1440,390],errors=errors)
     except Exception:
-     try:report['debug']=page.evaluate('()=>({src:document.querySelector("#live-audio").getAttribute("src"),paused:document.querySelector("#live-audio").paused,time:document.querySelector("#live-audio").currentTime,status:document.querySelector("#live-status").textContent,state:window.VachaCastPlayback?.state,meta:window.PomexaPlaybackView?.debug()})')
+     try:report['debug']=page.evaluate('()=>({src:document.querySelector("#live-audio").getAttribute("src"),paused:document.querySelector("#live-audio").paused,time:document.querySelector("#live-audio").currentTime,status:document.querySelector("#live-status").textContent,state:window.VachaCastPlayback?.state,meta:window.VachaCastPlaybackView?.debug()})')
      except Exception:pass
      report['errors']=errors
      raise

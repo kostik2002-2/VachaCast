@@ -18,5 +18,3 @@ __pycache__/
 /docs/STAGE-*.md
 /tools/audit_stage0.py
 /tools/open_lab.py
-/Open-Pomexa-Engine.cmd
-/Open-Pomexa-Admin.cmd

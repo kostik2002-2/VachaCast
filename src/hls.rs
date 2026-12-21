@@ -49,7 +49,10 @@ fn id3_tag(samples: u64, timeline: Option<&Value>) -> Vec<u8> {
         let encoded = serde_json::to_vec(timeline).expect("JSON values serialize");
         if encoded.len() <= 262144 {
             // Stable wire identifier: existing site players must keep decoding buffered segments.
-            frame.extend(private_frame(b"org.pomexa.timeline.v1", &encoded));
+            frame.extend(private_frame(b"org.vachacast.timeline.v1", &encoded));
+            if let Some(owner) = PLAYER_OWNER.get() {
+                frame.extend(private_frame(owner.as_bytes(), &encoded));
+            }
         } else {
             tracing::warn!(
                 event = "hls_metadata_omitted",
@@ -168,6 +171,35 @@ impl Hls {
         Ok(true)
     }
 }
+
+static PLAYER_OWNER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+pub fn configure_player(site: &std::path::Path) {
+    // Preserve the ID3 namespace expected by an independently installed player.
+    let path = site.join("js/playback-view.js");
+    if !path
+        .metadata()
+        .is_ok_and(|m| m.is_file() && m.len() < 524288)
+    {
+        return;
+    }
+    let Ok(source) = std::fs::read_to_string(path) else {
+        return;
+    };
+    if let Some(owner) = source.lines().find_map(|line| {
+        line.trim()
+            .strip_prefix("const owner = '")?
+            .strip_suffix("';")
+    }) && owner != "org.vachacast.timeline.v1"
+        && owner.starts_with("org.")
+        && owner.ends_with(".timeline.v1")
+        && owner.len() <= 96
+        && owner
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b))
+    {
+        let _ = PLAYER_OWNER.set(owner.to_owned());
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,7 +251,7 @@ mod tests {
         }
         let decode = |name: &str| {
             let data = fs::read(root.join(name)).unwrap();
-            let owner = b"org.pomexa.timeline.v1\0";
+            let owner = b"org.vachacast.timeline.v1\0";
             let at = data.windows(owner.len()).position(|w| w == owner).unwrap() + owner.len();
             let frame_len = u32::from_be_bytes(
                 data[at - owner.len() - 6..at - owner.len() - 2]

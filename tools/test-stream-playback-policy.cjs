@@ -26,7 +26,7 @@ function policy(mp3,mode='mp3',ready=true){
 }
 async function verify(file){
  const source=fs.readFileSync(file,'utf8');
- for(const route of ['/listen/vachacast/radio.mp3','/listen/pomexa/radio.mp3']){
+ for(const route of ['/listen/vachacast/radio.mp3']){
   const p=player(source,policy(route));
   assert.equal((await p.api.ready()).mp3,route);
   await p.api.play();

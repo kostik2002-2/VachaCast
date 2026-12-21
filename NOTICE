@@ -8,7 +8,7 @@ Rust engine
 Cargo.lock pins dependency versions and checksums. The release archive contains
 licenses/inventory.json and the dependency license/attribution materials for all
 154 locked registry packages (421 files). The license directory is also copied
-into /usr/share/doc/pomexa-engine/dependencies when building the server image.
+into /usr/share/doc/vachacast-engine/dependencies when building the server image.
 The bundled SQLite library is public domain; the Rust SQLite wrappers have their
 own licenses. See the corresponding libsqlite3-sys/rusqlite materials.
 Dependency metadata: docs/DEPENDENCIES.json. This metadata is not a substitute

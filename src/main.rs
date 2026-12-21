@@ -651,6 +651,7 @@ async fn main() -> Result<()> {
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
     let config = Config::load()?;
+    hls::configure_player(&config.site);
     let db = Arc::new(Db::open(&config.root)?);
     match std::env::args().nth(1).as_deref().unwrap_or("serve") {
         "import" => {
@@ -706,7 +707,7 @@ async fn main() -> Result<()> {
         .merge(admin::routes())
         .route("/api/nowplaying", get(nowplaying))
         .route("/api/nowplaying/vachacast", get(nowplaying))
-        .route("/api/nowplaying/pomexa", get(nowplaying))
+        .route("/api/nowplaying/{station}", get(nowplaying))
         .route("/api/history", get(history))
         .route("/api/upcoming", get(upcoming))
         .route("/future.json", get(future))
@@ -716,7 +717,7 @@ async fn main() -> Result<()> {
         .route("/api/playback/gallery", get(delivery::gallery))
         .route("/healthz", get(health))
         .route("/listen/vachacast/radio.mp3", get(radio::public_stream))
-        .route("/listen/pomexa/radio.mp3", get(radio::public_stream))
+        .route("/listen/{station}/radio.mp3", get(radio::public_stream))
         .route("/radio/hls/{name}", get(radio::hls))
         .nest_service("/hls", ServeDir::new(config.root.join("hls")))
         .merge(
@@ -729,7 +730,7 @@ async fn main() -> Result<()> {
             ServeDir::new(config.root.join("covers")),
         )
         .nest_service(
-            "/api/station/pomexa/art",
+            "/api/station/{station}/art",
             ServeDir::new(config.root.join("covers")),
         )
         .nest_service(
