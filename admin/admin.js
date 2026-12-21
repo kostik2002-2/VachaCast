@@ -67,6 +67,9 @@
     const group = document.createElement('div'); group.className = 'd-flex align-items-center gap-3';
     const cover = document.createElement('img'); cover.className = 'track-cover'; cover.alt = ''; cover.loading = 'lazy';
     cover.fetchPriority = 'low';
+    cover.addEventListener('error', () => {
+      if (/^\/covers\/[a-f0-9]{64}\.webp$/.test(track.art)) cover.src = track.art;
+    }, {once:true});
     cover.src = /^\/covers\/[a-f0-9]{64}\.webp$/.test(track.art) ? track.art.replace('/covers/', '/admin/thumbs/v1/') : '/covers/fallback.svg';
     const coverLink = document.createElement('a'); coverLink.className = 'track-cover-link'; coverLink.href = editUrl; coverLink.setAttribute('aria-label', 'Открыть редактор обложки: ' + track.title); coverLink.append(cover);
     const details = document.createElement('div'); details.className = 'track-description';
@@ -167,20 +170,29 @@
     }else{el.hidden=true;return;}
     el.hidden=false;
   }
-  function followAutofill(controller, url, delay = 1000) {
+  const stillSearching = data => data.autofill_pending || data.recognition?.pending > 0;
+  function followAutofill(controller, url, previous, delay = 900) {
     const signal = controller.signal;
     if (signal.aborted || !csrf) return;
     setTimeout(async () => {
       if (signal.aborted || !csrf) return;
       if (document.hidden || playlistBusy || uploading) {
-        followAutofill(controller, url);
+        followAutofill(controller, url, previous);
         return;
       }
       try {
+        // Check the queue independently of the first library snapshot.
+        const state = await request('/admin/api/autofill/status', {signal});
+        if (signal.aborted || !csrf) return;
+        if (stillSearching(state) && state.recognition.pending === previous) {
+          showRecognition(state);
+          followAutofill(controller, url, previous, state.recognition.waiting ? 3000 : 1000);
+          return;
+        }
         const data = await request(url, {signal});
         if (signal.aborted || !csrf) return;
         if (playlistBusy || uploading) {
-          followAutofill(controller, url);
+          followAutofill(controller, url, previous);
           return;
         }
         const changed=data.items.filter(t=>{
@@ -201,19 +213,21 @@
           data.items.forEach((fresh, index) => {
             const track = visibleTracks[index];
             if (['artist','title','album','art'].some(k => track[k] !== fresh[k])) {
-              visibleTracks[index] = fresh;
               rows.children[index].replaceWith(trackRow(fresh));
+              visibleTracks[index] = fresh;
             }
           });
         }
         updateStats(data.media_stats);
-        if (data.autofill_pending) followAutofill(controller, url, data.recognition?.waiting ? 10000 : Math.min(delay + 500, 3000));
+        if (stillSearching(data) || stillSearching(state)) {
+          followAutofill(controller, url, data.recognition?.pending);
+        }
       } catch (error) {
-        if (error.name !== 'AbortError' && csrf) followAutofill(controller, url, Math.min(delay * 2,15000));
+        if (error.name !== 'AbortError' && csrf) followAutofill(controller, url, previous, Math.min(delay * 2,10000));
       }
     }, delay);
   }
-  async function library() {
+  async function library(afterUpload = false) {
     libraryRequest?.abort(); const controller = new AbortController(); libraryRequest = controller;
     selected.clear(); libraryLoading = true; selectionControls();
     try {
@@ -227,7 +241,7 @@
       visibleTracks = data.items; total = data.total; pageSize = data.page_size; $('tracks').replaceChildren(...data.items.map(trackRow));
       updateStats(data.media_stats);
       showRecognition(data);
-      if (data.autofill_pending) followAutofill(controller, url);
+      if (afterUpload || stillSearching(data)) followAutofill(controller, url, data.recognition?.pending);
       $('track-count').textContent = '(' + total + ')';
       $('empty').textContent = $('search').value.trim() ? 'По этому запросу ничего не найдено.' : filter === 'unassigned' ? 'Неназначенных треков нет.' : filter === 'duplicates' ? 'Дубликатов нет.' : filter !== 'all' ? 'Плейлист пока пуст. Выберите треки в библиотеке и перенесите их сюда.' : 'В библиотеке пока нет треков. Загрузите первый файл.';
       $('empty').hidden = data.items.length !== 0;
@@ -704,7 +718,7 @@
           }
         }
       }
-      if (added && csrf) { $('search').value = ''; page = 0; filter = 'unassigned'; await library(); }
+      if (added && csrf) { clearTimeout(searchTimer); $('search').value = ''; page = 0; filter = 'unassigned'; await library(true); }
       $('upload-status').textContent = items.length === 1 ? singleMessage
         : 'Загружено: ' + added + '. Ошибок: ' + failed + '.'
           + (stopped ? ' Не отправлено: ' + stopped + '. Проверьте библиотеку и подключение перед повторной загрузкой.' : '');

@@ -90,6 +90,14 @@ fn failure() -> Response {
         "Не удалось подключить или сохранить автозаполнение. Повторите попытку.",
     )
 }
+async fn queue_status(State(app): State<App>, headers: HeaderMap) -> Response {
+    if let Some(response) = library::guard(&app, &headers, false) {
+        return response;
+    }
+    let queue = status(&app, None);
+    let active = pending() || queue["pending"] != 0;
+    Json(json!({"recognition":queue, "autofill_pending":active})).into_response()
+}
 async fn get_state(State(app): State<App>, headers: HeaderMap) -> Response {
     library::guard(&app, &headers, false).unwrap_or_else(|| state(&app))
 }
@@ -141,6 +149,7 @@ async fn change(
 }
 pub(super) fn routes() -> Router<App> {
     Router::new()
+        .route("/admin/api/autofill/status", get(queue_status))
         .route("/admin/api/autofill/link", post(link))
         .route("/admin/api/autofill", get(get_state).post(change))
 }
