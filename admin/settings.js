@@ -100,6 +100,72 @@
     }catch{message('fill-status','Повторите попытку позже.',true);}
     finally{button.disabled=false;}
   };
+  if (isSettings) {
+  window.addEventListener('beforeunload',event=>{if(headerDirty || headerSaving){event.preventDefault();event.returnValue='';}});
+  let headerLoaded = false, headerDirty = false, headerSaving = false, archiveVersion = 0;
+  function reportLink(file, list) {
+    const row = document.createElement('div');
+    row.className = 'd-flex align-items-center justify-content-between gap-3 py-2 flex-wrap' + (list ? ' border-top' : '');
+    if (list) row.setAttribute('role','listitem');
+    const info = document.createElement('div');
+    const [year, part] = file.id.split('-Q');
+    info.textContent = ['I','II','III','IV'][Number(part)-1]+' квартал '+year;
+    const link = document.createElement('a');
+    link.className = 'btn btn-sm btn-outline-primary';
+    link.href = '/admin/api/rao/'+encodeURIComponent(file.id);
+    link.download = 'RAO-'+file.id+'.xlsx';
+    link.textContent = 'Скачать';
+    link.setAttribute('aria-label','Скачать '+info.textContent+' в Excel');
+    if (file.days <= 30) {
+      const warning = document.createElement('div');
+      warning.className = 'small text-danger';
+      warning.textContent = 'Будет удалён '+file.delete_date.split('-').reverse().join('.');
+      info.append(warning);
+    }
+    row.append(info,link);
+    return row;
+  }
+  async function archive() {
+    const version = ++archiveVersion;
+    try {
+      const data = await (await request('/admin/api/rao')).json();
+      if (version !== archiveVersion || $('rao-panel').hidden) return;
+      if (!headerLoaded) {
+        for (const [k,v] of Object.entries(data.header)) $('rao-'+k).value = v;
+        headerLoaded = true;
+        $('rao-inputs').disabled = false;
+        $('rao-status').textContent = '';
+      }
+      $('rao-files').replaceChildren(...data.files.map(f=>reportLink(f,true)));
+      $('rao-latest').replaceChildren(data.files.length ? reportLink(data.files[0],false) : 'Отчёт появится после окончания квартала.');
+      $('rao-all').hidden = !data.files.length;
+    } catch {
+      $('rao-status').textContent = 'Не удалось получить отчёты. Проверьте подключение и доступ к модулю.';
+      $('rao-latest').replaceChildren();
+      $('rao-files').replaceChildren();
+      $('rao-all').hidden = true;
+    }
+  }
+  $('rao-panel').addEventListener('toggle',()=>{ if ($('rao-panel').open) void archive(); });
+  $('rao-all').addEventListener('click',async()=>{
+    await archive();
+    if (!$('rao-all').hidden && !$('rao-dialog').open) $('rao-dialog').showModal();
+  });
+  $('rao-form').addEventListener('input',()=>{headerDirty=true; $('rao-status').textContent='';});
+  $('rao-form').addEventListener('submit',async e=>{
+    e.preventDefault();
+    if (headerSaving || !headerLoaded) return;
+    const body = JSON.stringify(Object.fromEntries(new FormData(e.currentTarget)));
+    headerSaving = $('rao-inputs').disabled = true;
+    try {
+      await request('/admin/api/rao',{method:'POST',headers:{'content-type':'application/json','x-vachacast-csrf':csrf},body});
+      headerDirty = false;
+      $('rao-status').textContent = 'Реквизиты сохранены.';
+    } catch { $('rao-status').textContent = 'Не удалось сохранить реквизиты.'; }
+    finally {headerSaving = false; $('rao-inputs').disabled = false;}
+  });
+
+  }
   let fillPending=false,fillTimer;
   async function autofill(action){
     if(fillPending)return;
@@ -116,6 +182,11 @@
       renderLink(value.link,value.enabled);
       $('fill-control').hidden=!value.installed;
       toggle.checked=value.enabled;
+      $('rao-panel').hidden = !(value.installed && value.enabled);
+      if ($('rao-panel').hidden) {
+        $('rao-panel').open = false;
+        $('rao-dialog').close();
+      }
       if(action){
         message('fill-status',action==='install'?'Автозаполнение подключено.':'Настройки сохранены.');
         fillTimer=setTimeout(()=>message('fill-status',''),3000);

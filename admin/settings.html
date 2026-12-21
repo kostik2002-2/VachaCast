@@ -51,6 +51,39 @@
 <div class="form-check form-switch" id="fill-control" hidden><input type="checkbox" class="form-check-input" role="switch" id="fill-enabled"><label class="form-check-label" for="fill-enabled">Заполнять автоматически</label></div>
 <div id="recognize-link" class="mt-2" hidden><a class="d-block mb-2" id="recognize-url" target="_blank" rel="noopener noreferrer" hidden>Открыть страницу подтверждения</a><button type="button" class="btn btn-outline-primary" id="recognize-connect">Подтвердить подключение</button></div>
 <div class="small" role="status" id="fill-status"></div>
+    <dialog id="rao-dialog" class="border rounded-3 shadow p-4" aria-labelledby="rao-heading">
+      <div class="d-flex justify-content-between align-items-center gap-4 mb-3">
+        <h2 id="rao-heading" class="h5 mb-0">Отчёты для РАО</h2>
+        <form method="dialog"><button class="btn-close" aria-label="Закрыть"></button></form>
+      </div>
+      <p class="small text-secondary text-wrap">Срок хранения — три года с окончания отчётного года.<br>За 30 дней до удаления появится предупреждение.</p>
+      <div id="rao-files" class="overflow-auto" role="list"></div>
+    </dialog>
+        <details id="rao-panel" class="border bg-body rounded-3 shadow-sm mt-4" hidden>
+          <summary class="p-4 h5 mb-0">Отчёт для РАО</summary>
+          <div class="px-4 pb-4">
+            <p class="small text-secondary">Реквизиты общие для всех треков. Они попадут в следующие отчёты. Можно заполнить позже в Excel.</p>
+            <form id="rao-form">
+              <fieldset id="rao-inputs" disabled>
+                <label class="form-label" for="rao-user">Наименование пользователя</label>
+                <input class="form-control mb-3" id="rao-user" name="user" maxlength="240">
+                <label class="form-label" for="rao-station">Наименование СМИ</label>
+                <input class="form-control mb-3" id="rao-station" name="station" maxlength="240">
+                <div class="row g-2 mb-3">
+                  <div class="col-sm-6"><label class="form-label" for="rao-number">Номер договора</label><input id="rao-number" class="form-control" name="number" maxlength="240"></div>
+                  <div class="col-sm-6"><label class="form-label" for="rao-date">Дата договора</label><input id="rao-date" class="form-control" name="date" type="date" min="0001-01-01" max="9999-12-31"></div>
+                </div>
+                <button class="btn btn-primary" type="submit">Сохранить реквизиты</button>
+              </fieldset>
+            </form>
+            <p class="small mt-2" role="status" id="rao-status"></p>
+            <hr>
+            <h2 class="h6">Последний отчёт</h2>
+            <div id="rao-latest"></div>
+            <button type="button" class="btn btn-link px-0" id="rao-all" hidden>Показать все</button>
+            <p class="small text-secondary mb-0">После скачивания проверьте данные и заполните пропуски перед отправкой в РАО. Жёлтым отмечены пустые поля и длительность прерванных треков. Сохраните итоговую копию отдельно.</p>
+          </div>
+        </details>
 </div></section><section class="card shadow-sm" aria-labelledby="update-check-title"><div class="card-body p-4"><h2 id="update-check-title" class="h5 mb-3">Проверить обновление</h2><p id="update-version" class="small text-secondary mb-2"></p><p id="update-check-status" class="small text-secondary mb-3" role="status">Проверяем состояние…</p><button id="update-check" class="btn btn-outline-primary w-100" type="button" disabled>Проверить обновление</button><button id="update-install" class="btn btn-warning w-100 mt-2" type="button" hidden>Установить обновление</button><p data-engine-updated class="small text-secondary mt-3 mb-0"></p></div></section><section id="listener-statistics" class="card shadow-sm" aria-labelledby="listener-stats-title"><div class="card-body p-4"><h2 id="listener-stats-title" class="h5 mb-3">Слушатели</h2>
 <dl class="storage-facts"><div><dt>Сейчас ≈</dt><dd id="listeners-current">—</dd></div><div><dt>Сегодня</dt><dd id="listeners-today">—</dd></div><div><dt>За неделю</dt><dd id="listeners-week">—</dd></div><div><dt>За месяц</dt><dd id="listeners-month">—</dd></div><div><dt>За год</dt><dd id="listeners-year">—</dd></div></dl>
 <p id="listeners-status" class="small text-secondary mb-2" role="status" aria-live="polite">Загружаем статистику…</p><p class="small text-secondary mb-2">MP3 и HLS вместе. Один IP-адрес и плеер — один слушатель за период. Это оценка: общий адрес или смена мобильной сети влияют на точность.</p>
