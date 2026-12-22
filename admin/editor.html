@@ -30,13 +30,12 @@
           <div class="mb-3"><p class="small text-secondary mb-1">Исходный файл</p><p id="source-filename" class="source-filename mb-0"></p></div>
           <form id="metadata-form">
             <div class="mb-3"><label for="edit-artist" class="form-label">Группа / исполнитель</label><input id="edit-artist" class="form-control" type="text" maxlength="1024" required></div>
-            <div class="mb-3"><label for="edit-title" class="form-label">Название трека</label><input id="edit-title" class="form-control" type="text" maxlength="1024" required></div>
+            <div class="mb-3"><label for="edit-title" class="form-label">Название записи</label><input id="edit-title" class="form-control" type="text" maxlength="1024" required></div>
             <div class="mb-3"><label for="edit-album" class="form-label">Альбом</label><input id="edit-album" class="form-control" type="text" maxlength="1024"></div>
             <div id="report-editor" hidden>
               <label class="form-label" for="record-kind">Тип записи</label>
               <select id="record-kind" class="form-select mb-3"><option value="music">Музыка</option><option value="show">Авторская программа</option><option value="ad">Реклама</option></select>
               <section id="programme" hidden>
-                <label id="version-row" class="mb-3 w-100">Версия ролика<input id="ad-version" class="form-control" maxlength="240" placeholder="Например, зимняя"></label>
                 <h3 id="music-heading" class="h5"></h3>
                 <p id="cue-info" class="small text-secondary"></p>
                 <div id="audio-slot" class="sticky-top bg-body py-2"></div>

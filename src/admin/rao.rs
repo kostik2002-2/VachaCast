@@ -16,6 +16,20 @@ struct Details {
     station: String,
     number: String,
     date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    advertising: Option<Box<Details>>,
+}
+impl Details {
+    fn valid(&self, c: &Connection) -> Result<bool> {
+        Ok([&self.user, &self.station, &self.number]
+            .iter()
+            .all(|v| v.chars().count() <= 240 && !v.chars().any(char::is_control))
+            && (self.date.is_empty()
+                || (self.date.len() == 10
+                    && c.query_row("SELECT date(?1,'+0 days') IS ?1", [&self.date], |r| {
+                        r.get::<_, bool>(0)
+                    })?)))
+    }
 }
 
 #[derive(Serialize, Debug)]
@@ -237,7 +251,14 @@ fn maintain(root: &Path, c: &Connection, now: i64) -> Result<()> {
         let (ads, tracks): (Vec<_>, Vec<_>) = rows(c, &q)?.into_iter().partition(|r| r.ad);
         let advertising = dir.join(format!("RAO-ads-{}.xlsx", q.id));
         if !ads.is_empty() {
-            atomic(&advertising, |f| xlsx::make(f, &q, &header, &ads))?;
+            atomic(&advertising, |f| {
+                xlsx::make(
+                    f,
+                    &q,
+                    header.advertising.as_deref().unwrap_or(&header),
+                    &ads,
+                )
+            })?;
         }
         atomic(&path, |f| xlsx::make(f, &q, &header, &tracks))?;
     }
@@ -306,15 +327,12 @@ fn serve(root: &Path, action: Action) -> Result<Response> {
                 .into_response())
         }
         Action::Save(info) => {
-            let valid = [&info.user, &info.station, &info.number]
-                .iter()
-                .all(|v| v.chars().count() <= 240 && !v.chars().any(char::is_control))
-                && (info.date.is_empty()
-                    || (info.date.len() == 10
-                        && c.query_row("SELECT date(?1,'+0 days') IS ?1", [&info.date], |r| {
-                            r.get::<_, bool>(0)
-                        })?));
-            if !valid {
+            if !info.valid(&c)?
+                || match &info.advertising {
+                    Some(ad) => ad.advertising.is_some() || !ad.valid(&c)?,
+                    None => false,
+                }
+            {
                 return Ok(StatusCode::BAD_REQUEST.into_response());
             }
             atomic(&dir.join("header.json"), |f| {

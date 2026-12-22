@@ -58,7 +58,6 @@
     const music=kind.value==='music', ad=kind.value==='ad';
     $('programme').hidden=music;
     $('music-fields').hidden=!music;
-    $('version-row').hidden=!ad;
     $('audio-home').hidden=!music;
     $(music?'audio-home':'audio-slot').append(audio);
     $('music-heading').textContent=ad?'Музыка в ролике':'Музыка в выпуске';
@@ -72,8 +71,10 @@
   }
   function addCue(fields=[],length=0,start=null){
     const box=document.createElement('details');
-    box.className='border rounded p-3 mb-3';
-    box.innerHTML=`<summary class="fw-semibold"></summary>
+    const card=document.createElement('div');
+    card.className='border rounded position-relative p-3 mb-3';
+    card.append(box);
+    box.innerHTML=`<summary class="fw-semibold pe-4"></summary>
       <div class="row g-2 mt-1">
         <label class="col-6">Начало<input class="form-control start" placeholder="мм:сс"></label>
         <label class="col-6">Конец<input class="form-control end" placeholder="мм:сс"></label>
@@ -83,8 +84,14 @@
       <label class="my-2 w-100">Длительность звучания<input class="form-control length" placeholder="мм:сс или секунды"></label>
       <p class="small text-danger warning" role="status"></p>
       <div class="fields"></div>
-      <button type="button" class="btn btn-sm btn-outline-danger remove">Удалить из списка</button>`;
+`;
     const el=sel=>box.querySelector(sel);
+    const remove=document.createElement('button');
+    remove.type='button';
+    remove.className='btn-close position-absolute top-0 end-0 m-3';
+    remove.setAttribute('aria-label','Удалить фрагмент');
+    remove.onclick=()=>{card.remove();changed();};
+    card.append(remove);
     const inputs=['Название произведения','Название фонограммы','Автор музыки','Автор текста','Жанр','Исполнитель','Изготовитель фонограммы'].map((name,i)=>{
       const label=document.createElement('label'),input=document.createElement('input');
       label.className='w-100 mb-2';
@@ -93,7 +100,8 @@
       input.maxLength=240;
       input.value=fields[i]||'';
       label.append(input);
-      el('.fields').append(label);
+      if(i!==4)el('.fields').append(label);
+      else input.value='ПЕСНЯ';
       return input;
     });
     const first=el('.start'),last=el('.end'),len=el('.length');
@@ -109,12 +117,17 @@
     }
     for(const [button,input] of [['.begin',first],['.finish',last]]){
       el(button).onclick=()=>{input.value=clock(Math.round(audio.currentTime));range();changed();};
-      input.oninput=range;
+      input.inputMode='numeric';
+      input.oninput=event=>{
+        if (!event.inputType?.startsWith('delete') && /^\d{2,4}$/.test(input.value)) {
+          input.value=input.value.slice(0,2)+':'+input.value.slice(2);
+        }
+        range();
+      };
     }
     len.oninput=()=>{first.value='';last.value='';};
     box.oninput=update;
-    el('.remove').onclick=()=>{box.remove();changed();};
-    box.readCue=()=>{
+    card.readCue=()=>{
       const values=inputs.map(i=>i.value.trim());
       const from=first.value?seconds(first.value):null;
       const count=seconds(len.value);
@@ -124,12 +137,12 @@
       if(warning.textContent){box.open=true;warning.scrollIntoView({block:'center'});throw Error(warning.textContent);}
       return {fields:values,start:from,seconds:count};
     };
-    update();cues.append(box);summary();
+    update();cues.append(card);summary();
     return box;
   }
   function programme(){
     if(kind.value==='music')return null;
-    return {kind:kind.value,version:$('ad-version').value.trim(),cues:Array.from(cues.children,b=>b.readCue())};
+    return {kind:kind.value,cues:Array.from(cues.children,b=>b.readCue())};
   }
   kind.onchange=()=>{layout();changed();};
   $('cue-manual').onclick=()=>{const box=addCue();box.open=true;box.querySelector('.fields input').focus();changed();};
@@ -176,7 +189,6 @@
         duration=Math.ceil(value.track.duration);
         const info=value.report?.programme;
         kind.value=info?.kind||'music';
-        $('ad-version').value=info?.version||'';
         cues.replaceChildren();
         for(const cue of info?.cues||[])addCue(cue.fields,cue.seconds,cue.start);
         layout();

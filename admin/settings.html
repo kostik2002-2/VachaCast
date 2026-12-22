@@ -77,6 +77,14 @@
                   <div class="col-sm-6"><label class="form-label" for="rao-number">Номер договора</label><input id="rao-number" class="form-control" name="number" maxlength="240"></div>
                   <div class="col-sm-6"><label class="form-label" for="rao-date">Дата договора</label><input id="rao-date" class="form-control" name="date" type="date" min="0001-01-01" max="9999-12-31"></div>
                 </div>
+                <div class="form-check my-3"><input class="form-check-input" id="rao-ads-custom" type="checkbox"><label class="form-check-label" for="rao-ads-custom">Указать отдельную шапку для рекламы</label></div>
+                <fieldset id="rao-ads-inputs" class="border rounded p-3 mb-3" hidden>
+                  <legend class="h6">Реквизиты для рекламы</legend>
+                  <label class="d-block mb-2">Наименование пользователя<input id="rao-ads-user" class="form-control" type="text" maxlength="240"></label>
+                  <label class="d-block mb-2">Наименование СМИ<input id="rao-ads-station" class="form-control" type="text" maxlength="240"></label>
+                  <label class="d-block mb-2">Номер договора<input id="rao-ads-number" class="form-control" type="text" maxlength="240"></label>
+                  <label class="d-block mb-2">Дата договора<input id="rao-ads-date" class="form-control" type="date" maxlength="240" min="0001-01-01" max="9999-12-31"></label>
+                </fieldset>
                 <button class="btn btn-primary" type="submit">Сохранить реквизиты</button>
               </fieldset>
             </form>

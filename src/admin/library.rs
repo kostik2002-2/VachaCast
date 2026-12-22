@@ -218,11 +218,52 @@ async fn save(
     track.artist = input.artist.trim().to_string();
     track.title = input.title.trim().to_string();
     track.album = input.album.trim().to_string();
+    let current = autofill::report(&app, &id);
+    let is_programme = match input.report.as_ref() {
+        Some(fields) => fields.programme.is_some(),
+        None => current.programme.is_some(),
+    };
+    if is_programme {
+        let normalize = |name: &str| {
+            name.split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_lowercase()
+        };
+        let name = normalize(&track.title);
+        let duplicate = (|| -> Result<bool> {
+            let db = app.db.connection.lock().unwrap();
+            let mut query = db.prepare("SELECT t.title FROM tracks t JOIN track_report_fields f ON f.track_id=t.id WHERE t.id<>?1 AND t.enabled>=0 AND json_extract(CASE WHEN json_valid(f.fields) THEN f.fields ELSE '{}' END,'$.programme.kind') IN ('ad','show')")?;
+            let names = query.query_map([&id], |r| r.get::<_, String>(0))?;
+            for other in names {
+                if normalize(&other?) == name {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        })();
+        match duplicate {
+            Ok(false) => {}
+            Ok(true) => {
+                return error(
+                    StatusCode::CONFLICT,
+                    "programme_title",
+                    "Это название уже занято рекламным роликом или авторской программой. Укажите другое.",
+                );
+            }
+            Err(_) => {
+                return error(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "database",
+                    "Не удалось проверить название записи. Повторите попытку.",
+                );
+            }
+        }
+    }
     let serialized = if let Some(mut fields) = input.report.take() {
         if !autofill::enabled(&app) {
             return changed();
         }
-        let current = autofill::report(&app, &id);
         if input.report_revision.as_deref() != Some(&autofill::report_revision(&current)) {
             return changed();
         }
@@ -236,6 +277,16 @@ async fn save(
                 "cue",
                 "Проверьте названия и длительность музыки в записи.",
             );
+        }
+        if let Some(programme) = fields.programme.as_mut() {
+            if let Some(old) = &current.programme {
+                programme.version = old.version.clone();
+            } else {
+                programme.version.clear();
+            }
+            for cue in &mut programme.cues {
+                cue.fields[4] = "ПЕСНЯ".into();
+            }
         }
         if fields.validate().is_err() {
             return error(

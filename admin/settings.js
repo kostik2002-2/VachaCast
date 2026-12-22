@@ -134,13 +134,24 @@
     }
     return row;
   }
+  const raoFields=['user','station','number','date'];
+  function showAdHeader(){
+    $('rao-ads-inputs').hidden=!$('rao-ads-custom').checked;
+    $('rao-ads-inputs').disabled=!$('rao-ads-custom').checked;
+  }
+  $('rao-ads-custom').addEventListener('change',showAdHeader);
   async function archive() {
     const version = ++archiveVersion;
     try {
       const data = await (await request('/admin/api/rao')).json();
       if (version !== archiveVersion || $('rao-panel').hidden) return;
       if (!headerLoaded) {
-        for (const [k,v] of Object.entries(data.header)) $('rao-'+k).value = v;
+        for (const k of raoFields) {
+          $('rao-'+k).value=data.header[k]||'';
+          $('rao-ads-'+k).value=data.header.advertising?.[k]||'';
+        }
+        $('rao-ads-custom').checked=!!data.header.advertising;
+        showAdHeader();
         headerLoaded = true;
         $('rao-inputs').disabled = false;
         $('rao-status').textContent = '';
@@ -164,7 +175,11 @@
   $('rao-form').addEventListener('submit',async e=>{
     e.preventDefault();
     if (headerSaving || !headerLoaded) return;
-    const body = JSON.stringify(Object.fromEntries(new FormData(e.currentTarget)));
+    const header=Object.fromEntries(new FormData(e.currentTarget));
+    header.advertising=$('rao-ads-custom').checked
+      ? Object.fromEntries(raoFields.map(k=>[k,$('rao-ads-'+k).value]))
+      : null;
+    const body=JSON.stringify(header);
     headerSaving = $('rao-inputs').disabled = true;
     try {
       await request('/admin/api/rao',{method:'POST',headers:{'content-type':'application/json','x-vachacast-csrf':csrf},body});
