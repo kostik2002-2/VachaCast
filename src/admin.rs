@@ -408,10 +408,17 @@ async fn library(
         .collect();
     library_order::sort(&mut found);
     let total = found.len();
+    let fill_enabled = autofill::enabled(&app);
     let items: Vec<_> = found
         .into_iter()
         .skip(query.page * LIBRARY_PAGE_SIZE)
         .take(LIBRARY_PAGE_SIZE)
+        .map(|track| {
+            let complete = fill_enabled && autofill::complete(&app, &track.track);
+            let mut item = json!(track);
+            item["metadata_complete"] = json!(complete);
+            item
+        })
         .collect();
     let (playlists, catalog_total, unassigned): (Vec<crate::db::Playlist>, usize, usize) =
         match app.db.playlists() {

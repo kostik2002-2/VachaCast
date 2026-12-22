@@ -35,6 +35,7 @@
   }
   // Official Bootstrap Icons SVG paths; MIT license in admin/vendor/bootstrap-icons.LICENSE.
   const iconPaths = {"pencil-square": [{"d": "M15.502 1.94a.5.5 0 0 1 0 .706L14.459 3.69l-2-2L13.502.646a.5.5 0 0 1 .707 0l1.293 1.293zm-1.75 2.456-2-2L4.939 9.21a.5.5 0 0 0-.121.196l-.805 2.414a.25.25 0 0 0 .316.316l2.414-.805a.5.5 0 0 0 .196-.12l6.813-6.814z"}, {"fill-rule": "evenodd", "d": "M1 13.5A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-6a.5.5 0 0 0-1 0v6a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5H9a.5.5 0 0 0 0-1H2.5A1.5 1.5 0 0 0 1 2.5z"}], "trash": [{"d": "M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"}, {"d": "M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"}]};
+  iconPaths['check-lg'] = [{d:'M12.736 3.97a.733.733 0 0 1 1.047 1.026l-7.5 7.656a.733.733 0 0 1-1.065-.02l-3.5-3.75a.733.733 0 1 1 1.072-1l2.977 3.19 6.969-7.102z'}];
   iconPaths['plus-lg'] = [{'fill-rule': 'evenodd', d: 'M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2'}];
   iconPaths['arrow-right'] = [{'fill-rule': 'evenodd', d: 'M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'}];
   // Bootstrap Icons v1.13.1 gear.svg; upstream SVG and MIT notice in admin/vendor.
@@ -75,6 +76,16 @@
     const details = document.createElement('div'); details.className = 'track-description';
     const title = document.createElement('a'); title.className = 'track-name track-title-link'; title.href = editUrl; title.textContent = track.title;
     const artist = document.createElement('div'); artist.className = 'track-artist'; artist.textContent = track.artist;
+    if (track.metadata_complete) {
+      const badge = document.createElement('span');
+      badge.className = 'text-success ms-1';
+      badge.title = 'Все поля метаданных заполнены';
+      badge.setAttribute('role','img');
+      badge.setAttribute('aria-label',badge.title);
+      const mark = icon('check-lg');
+      mark.setAttribute('width','12');mark.setAttribute('height','12');
+      badge.append(mark);title.append(badge);
+    }
     details.append(title, artist); group.append(coverLink, details); name.append(group);
     const membership = document.createElement('td'); membership.className = 'track-playlist';
     if (track.playlists?.length) {
@@ -212,7 +223,7 @@
         } else {
           data.items.forEach((fresh, index) => {
             const track = visibleTracks[index];
-            if (['artist','title','album','art'].some(k => track[k] !== fresh[k])) {
+            if (['artist','title','album','art','metadata_complete'].some(k => track[k] !== fresh[k])) {
               rows.children[index].replaceWith(trackRow(fresh));
               visibleTracks[index] = fresh;
             }

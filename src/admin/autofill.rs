@@ -78,7 +78,7 @@ fn installed(app: &App) -> Result<Option<(Rules, bool)>> {
 }
 fn state(app: &App) -> Response {
     match installed(app) {
-        Ok(row) => Json(json!({"link":auth(app).0,"installed":row.is_some(),"enabled":row.is_some_and(|(_,on)|on)}))
+        Ok(row) => Json(json!({"link":auth(app).0,"installed":row.is_some(),"search_mode":search_mode(),"enabled":row.is_some_and(|(_,on)|on)}))
             .into_response(),
         Err(_) => failure(),
     }
@@ -208,6 +208,35 @@ impl ReportFields {
         }
     }
 }
+pub(super) fn complete(app: &App, track: &Track) -> bool {
+    if track.art == "/covers/fallback.svg"
+        || [&track.artist, &track.title, &track.album]
+            .iter()
+            .any(|v| missing(v))
+    {
+        return false;
+    }
+    let f = report(app, &track.id);
+    [
+        &f.work,
+        &f.recording,
+        &f.composer,
+        &f.lyricist,
+        &f.genre,
+        &f.producer,
+    ]
+    .iter()
+    .all(|v| !missing(v))
+}
+
+static SEARCH_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+fn search_mode() -> Option<&'static str> {
+    match SEARCH_MODE.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => Some("basic"),
+        2 => Some("extended"),
+        _ => None,
+    }
+}
 pub(super) fn enabled(app: &App) -> bool {
     matches!(installed(app), Ok(Some((_, true))))
 }
@@ -320,7 +349,12 @@ impl Rules {
             )?;
             anyhow::bail!("Connection required")
         }
-        if hit.is_null() {
+        match hit["search_mode"].as_str() {
+            Some("basic") => SEARCH_MODE.store(1, std::sync::atomic::Ordering::Relaxed),
+            Some("extended") => SEARCH_MODE.store(2, std::sync::atomic::Ordering::Relaxed),
+            _ => {}
+        }
+        if hit.is_null() || hit["no_match"] == true {
             return Ok((None, ReportFields::default()));
         }
         let field = |k: &str| hit[k].as_str().unwrap_or("").trim().to_owned();
@@ -458,8 +492,11 @@ impl Search {
                 tokio::spawn(async move {
                     let _pending = self._pending;
                     if let Ok(found) = self.result.await {
-                        let _guard = app.library_gate.lock().await;
-                        found.apply(&app, &mut track);
+                        let _ = tokio::task::spawn_blocking(move || {
+                            let _guard = app.library_gate.blocking_lock();
+                            found.apply(&app, &mut track);
+                        })
+                        .await;
                     } else {
                         defer(&app, &track.id)
                     }
@@ -499,6 +536,30 @@ impl Match {
         let Ok(raw) = serde_json::to_string(&fields) else {
             return defer(app, &track.id);
         };
+        let audio = app.config.root.join(&track.path);
+        let staged = self._staging.0.join("tagged.mp3");
+        let backup = self._staging.0.join("previous.mp3");
+        let picture = updated
+            .art
+            .strip_prefix("/covers/")
+            .filter(|name| {
+                name.ends_with(".webp")
+                    && name[..name.len() - 5]
+                        .bytes()
+                        .all(|b| b.is_ascii_hexdigit())
+            })
+            .map(|name| app.config.root.join("covers").join(name));
+        let tag_result = || -> Result<()> {
+            fs::create_dir_all(&self._staging.0)?;
+            write_tags(&audio, &staged, &updated, &fields, picture.as_deref())?;
+            fs::hard_link(&audio, &backup)?;
+            fs::rename(&staged, &audio)?;
+            Ok(())
+        };
+        if let Err(error) = tag_result() {
+            tracing::warn!(%error, "Could not write MP3 metadata");
+            return defer(app, &track.id);
+        }
         if app
             .db
             .edit_track_with_hint(
@@ -508,11 +569,90 @@ impl Match {
             )
             .is_err()
         {
+            if let Err(error) = fs::rename(&backup, &audio) {
+                tracing::error!(%error, "Could not restore MP3 after metadata transaction");
+            }
             return defer(app, &track.id);
         }
         *track = updated;
         done(app, &track.id);
     }
+}
+fn write_tags(
+    input: &Path,
+    output: &Path,
+    track: &Track,
+    fields: &ReportFields,
+    cover: Option<&Path>,
+) -> Result<()> {
+    let mut command = std::process::Command::new("timeout");
+    command
+        .args([
+            "30",
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-protocol_whitelist",
+            "file,pipe",
+            "-i",
+        ])
+        .arg(input);
+    if let Some(cover) = cover {
+        command
+            .args(["-protocol_whitelist", "file,pipe", "-i"])
+            .arg(cover);
+    }
+    command.args(["-map", "0:a:0", "-c:a", "copy", "-map_metadata", "0"]);
+    if cover.is_some() {
+        command.args([
+            "-map",
+            "1:v:0",
+            "-c:v",
+            "mjpeg",
+            "-disposition:v:0",
+            "attached_pic",
+            "-metadata:s:v:0",
+            "comment=Cover (front)",
+        ]);
+    } else {
+        command.args(["-map", "0:v?", "-c:v", "copy"]);
+    }
+    for (key, value) in [
+        ("artist", &track.artist),
+        ("title", &track.title),
+        ("album", &track.album),
+        ("RAO_WORK", &fields.work),
+        ("RAO_RECORDING", &fields.recording),
+        ("composer", &fields.composer),
+        ("lyricist", &fields.lyricist),
+        ("genre", &fields.genre),
+        ("RAO_PHONOGRAM_PRODUCER", &fields.producer),
+    ] {
+        if !missing(value) {
+            command.args(["-metadata", &format!("{key}={value}")]);
+        }
+    }
+    let status = command
+        .args(["-id3v2_version", "3", "-write_xing", "0", "-f", "mp3"])
+        .arg(output)
+        .output()?;
+    ensure!(status.status.success(), "MP3 tag writer failed");
+    let before = fs::read(input)?;
+    let after = fs::read(output)?;
+    let left = crate::mp3::scan(&before)?;
+    let right = crate::mp3::scan(&after)?;
+    ensure!(
+        left.frames.len() == right.frames.len()
+            && left
+                .frames
+                .iter()
+                .zip(right.frames.iter())
+                .all(|(a, b)| before[a.clone()] == after[b.clone()]),
+        "MP3 audio frames changed during tag write"
+    );
+    Ok(())
 }
 fn defer(app: &App, id: &str) {
     let _=app.db.connection.lock().unwrap().execute("UPDATE metadata_queue SET due=unixepoch()+min(900,15*(1<<min(6,attempts))),attempts=attempts+1 WHERE track_id=?1",[id]);
@@ -566,9 +706,15 @@ pub(crate) async fn retry(app: App) {
         if let Some(search) = start_search(&app, &track, &name, &path, overwrite) {
             let _guard = search._pending;
             let result = search.result.await;
-            let _lock = app.library_gate.lock().await;
             match result {
-                Ok(found) => found.apply(&app, &mut track),
+                Ok(found) => {
+                    let app = app.clone();
+                    let _ = tokio::task::spawn_blocking(move || {
+                        let _lock = app.library_gate.blocking_lock();
+                        found.apply(&app, &mut track);
+                    })
+                    .await;
+                }
                 Err(_) => defer(&app, &id),
             }
         } else if matches!(installed(&app), Ok(Some((_, true)))) {

@@ -166,6 +166,26 @@
   });
 
   }
+  let lastSearchMode, modeNoticeTimer;
+  function showSearchMode(value) {
+    const indicator=$('fill-mode'), notice=$('fill-mode-notice');
+    const mode=value.enabled ? value.search_mode : null;
+    indicator.hidden=!mode;
+    if (!mode) {
+      lastSearchMode=undefined;
+      notice.hidden=true;
+      return;
+    }
+    indicator.textContent=mode==='basic'?'Базовый поиск':'Расширенный поиск';
+    indicator.className='small mb-1 '+(mode==='basic'?'text-warning-emphasis':'text-success');
+    if (lastSearchMode && lastSearchMode!==mode) {
+      notice.textContent=mode==='basic'?'Расширенный поиск временно недоступен. Используется базовый поиск метаданных.':'Расширенный поиск метаданных снова доступен.';
+      notice.hidden=false;
+      clearTimeout(modeNoticeTimer);
+      modeNoticeTimer=setTimeout(()=>{notice.hidden=true;},5000);
+    }
+    lastSearchMode=mode;
+  }
   let fillPending=false,fillTimer;
   async function autofill(action){
     if(fillPending)return;
@@ -182,6 +202,7 @@
       renderLink(value.link,value.enabled);
       $('fill-control').hidden=!value.installed;
       toggle.checked=value.enabled;
+      showSearchMode(value);
       $('rao-panel').hidden = !(value.installed && value.enabled);
       if ($('rao-panel').hidden) {
         $('rao-panel').open = false;
@@ -200,6 +221,13 @@
     }
   }
   if(isSettings){
+    setInterval(async()=>{
+      if (!csrf || document.hidden || fillPending || !$('fill-enabled').checked) return;
+      try {
+        const value=await(await request('/admin/api/autofill',{signal:AbortSignal.timeout(6000)})).json();
+        if (!fillPending && $('fill-enabled').checked) showSearchMode(value);
+      } catch { }
+    },5000);
     $('fill-install').onclick=()=>autofill('install');
     $('fill-enabled').onchange=e=>autofill(e.target.checked?'enable':'disable');
   }
