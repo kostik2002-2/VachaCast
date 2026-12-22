@@ -42,11 +42,145 @@
       },q.waiting?12000:3000);
     }
   }
+  const kind=$('record-kind'), audio=$('editor-audio'), cues=$('cue-list');
+  const clock=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  let duration=0, searchTimer, searchVersion=0;
+  function changed(){
+    dirty=true;
+    $('metadata-status').textContent='';
+    summary();
+  }
+  function summary(){
+    const n=cues.children.length;
+    $('cue-summary').textContent=n?'Музыкальных фрагментов в записи — '+n+'. Сохраните данные после разметки.':'Список пуст. Запись без музыки не попадёт в отчёт.';
+  }
+  function layout(){
+    const music=kind.value==='music', ad=kind.value==='ad';
+    $('programme').hidden=music;
+    $('music-fields').hidden=!music;
+    $('version-row').hidden=!ad;
+    $('audio-home').hidden=!music;
+    $(music?'audio-home':'audio-slot').append(audio);
+    $('music-heading').textContent=ad?'Музыка в ролике':'Музыка в выпуске';
+    $('cue-info').textContent=(ad?'Для рекламы формируется отдельный Excel. ':'В основной отчёт попадёт только музыка из списка. ')+'Для целой песни достаточно длительности. Для отрывка поставьте плеер на начало и конец и нажмите соответствующие кнопки.';
+    summary();
+  }
+  function seconds(value){
+    const parts=value.trim().split(':');
+    if(!/^\d{1,4}(:[0-5]\d){0,2}$/.test(value.trim()))return NaN;
+    return parts.reduce((sum,n)=>sum*60+Number(n),0);
+  }
+  function addCue(fields=[],length=0,start=null){
+    const box=document.createElement('details');
+    box.className='border rounded p-3 mb-3';
+    box.innerHTML=`<summary class="fw-semibold"></summary>
+      <div class="row g-2 mt-1">
+        <label class="col-6">Начало<input class="form-control start" placeholder="мм:сс"></label>
+        <label class="col-6">Конец<input class="form-control end" placeholder="мм:сс"></label>
+        <div class="col-6"><button type="button" class="btn btn-sm btn-outline-primary begin">Начало здесь</button></div>
+        <div class="col-6"><button type="button" class="btn btn-sm btn-outline-primary finish">Конец здесь</button></div>
+      </div>
+      <label class="my-2 w-100">Длительность звучания<input class="form-control length" placeholder="мм:сс или секунды"></label>
+      <p class="small text-danger warning" role="status"></p>
+      <div class="fields"></div>
+      <button type="button" class="btn btn-sm btn-outline-danger remove">Удалить из списка</button>`;
+    const el=sel=>box.querySelector(sel);
+    const inputs=['Название произведения','Название фонограммы','Автор музыки','Автор текста','Жанр','Исполнитель','Изготовитель фонограммы'].map((name,i)=>{
+      const label=document.createElement('label'),input=document.createElement('input');
+      label.className='w-100 mb-2';
+      label.textContent=name;
+      input.className='form-control';
+      input.maxLength=240;
+      input.value=fields[i]||'';
+      label.append(input);
+      el('.fields').append(label);
+      return input;
+    });
+    const first=el('.start'),last=el('.end'),len=el('.length');
+    len.value=length?clock(length):'';
+    if(start!==null){first.value=clock(start);last.value=clock(start+length);}
+    function update(){
+      el('summary').textContent=([inputs[5].value,inputs[1].value||inputs[0].value].filter(Boolean).join(' — ')||'Новая композиция')+' · '+(len.value||'укажите время');
+    }
+    function range(){
+      const diff=seconds(last.value)-seconds(first.value);
+      len.value=diff>0?clock(diff):'';
+      update();
+    }
+    for(const [button,input] of [['.begin',first],['.finish',last]]){
+      el(button).onclick=()=>{input.value=clock(Math.round(audio.currentTime));range();changed();};
+      input.oninput=range;
+    }
+    len.oninput=()=>{first.value='';last.value='';};
+    box.oninput=update;
+    el('.remove').onclick=()=>{box.remove();changed();};
+    box.readCue=()=>{
+      const values=inputs.map(i=>i.value.trim());
+      const from=first.value?seconds(first.value):null;
+      const count=seconds(len.value);
+      const invalid=!(count>0 && (from??0)+count<=duration) || (first.value||last.value) && (from===null || seconds(last.value)!==from+count);
+      const warning=el('.warning');
+      warning.textContent=invalid?'Проверьте время в пределах записи до '+clock(duration)+'.':!values[0]&&!values[1]?'Укажите название произведения или фонограммы.':'';
+      if(warning.textContent){box.open=true;warning.scrollIntoView({block:'center'});throw Error(warning.textContent);}
+      return {fields:values,start:from,seconds:count};
+    };
+    update();cues.append(box);summary();
+    return box;
+  }
+  function programme(){
+    if(kind.value==='music')return null;
+    return {kind:kind.value,version:$('ad-version').value.trim(),cues:Array.from(cues.children,b=>b.readCue())};
+  }
+  kind.onchange=()=>{layout();changed();};
+  $('cue-manual').onclick=()=>{const box=addCue();box.open=true;box.querySelector('.fields input').focus();changed();};
+  const search=$('cue-search'),results=$('cue-results');
+  search.oninput=()=>{
+    clearTimeout(searchTimer);
+    const version=++searchVersion;
+    results.replaceChildren();
+    if(!search.value.trim())return;
+    searchTimer=setTimeout(async()=>{
+      try{
+        const data=await request('/admin/api/library?playlist=all&page=0&search='+encodeURIComponent(search.value.trim()));
+        if(version!==searchVersion)return;
+        for(const t of data.items.filter(t=>t.id!==id)){
+          const button=document.createElement('button');
+          button.type='button';button.className='list-group-item list-group-item-action';
+          button.textContent=t.artist+' — '+t.title+' · '+clock(Math.round(t.duration));
+          button.onclick=async()=>{
+            button.disabled=true;
+            try{
+              const detail=await request('/admin/api/tracks/'+t.id);
+              if(version!==searchVersion||saving)return;
+              const f=detail.report;
+              if(!f||f.programme)throw Error('Выберите музыкальный трек.');
+              const box=addCue([f.work,f.recording||t.title,f.composer,f.lyricist,f.genre,t.artist,f.producer],Math.round(t.duration));
+              box.open=true;
+              search.value='';results.replaceChildren();searchVersion++;changed();
+              box.scrollIntoView({block:'start'});
+            }catch(e){button.disabled=false;failure(e.message);}
+          };
+          results.append(button);
+        }
+        if(!results.children.length)results.textContent='Совпадений нет. Добавьте вручную.';
+      }catch(e){if(version===searchVersion)results.textContent=e.message;}
+    },300);
+  };
+  search.onkeydown=e=>{if(e.key==='Enter')e.preventDefault();};
   function apply(value, metadata = true) {
     if ('report' in value) {
       $('report-editor').hidden = !value.report;
       $('label-name').textContent=value.report?.label || '';
       $('label-hint').hidden=!value.report?.label;
+      if(metadata){
+        duration=Math.ceil(value.track.duration);
+        const info=value.report?.programme;
+        kind.value=info?.kind||'music';
+        $('ad-version').value=info?.version||'';
+        cues.replaceChildren();
+        for(const cue of info?.cues||[])addCue(cue.fields,cue.seconds,cue.start);
+        layout();
+      }
       reportRevision = value.report_revision;
       if(metadata) for(const field of reportFields) field.value=value.report?.[field.dataset.reportField] ?? '';
       syncLabel();
@@ -115,7 +249,7 @@
     event.preventDefault();
     void action(async () => {
       const value = await request(base, {method: 'POST', headers: {'content-type': 'application/json', 'x-vachacast-csrf': csrf},
-        body: JSON.stringify({revision, artist: $('edit-artist').value, title: $('edit-title').value, album: $('edit-album').value, ...($('report-editor').hidden ? {} : {report:Object.fromEntries(reportFields.map(f=>[f.dataset.reportField,f.value])),report_revision:reportRevision})})});
+        body: JSON.stringify({revision, artist: $('edit-artist').value, title: $('edit-title').value, album: $('edit-album').value, ...($('report-editor').hidden ? {} : {report:{...Object.fromEntries(reportFields.map(f=>[f.dataset.reportField,f.value])),programme:programme()},report_revision:reportRevision})})});
       apply(value); $('metadata-status').textContent = 'Данные сохранены.';
     }, 'metadata-status');
   });

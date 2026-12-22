@@ -164,7 +164,39 @@ fn key(s: &str) -> String {
 }
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default)]
+pub(super) struct Cue {
+    pub fields: [String; 7],
+    pub start: Option<i64>,
+    pub seconds: i64,
+}
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default)]
+pub(super) struct Programme {
+    pub kind: String,
+    pub version: String,
+    pub cues: Vec<Cue>,
+}
+impl Programme {
+    pub fn valid(&self, duration: f64) -> bool {
+        let clean = |s: &String| s.len() <= 1024 && !s.chars().any(char::is_control);
+        let limit = duration.ceil() as i64;
+        matches!(self.kind.as_str(), "show" | "ad")
+            && clean(&self.version)
+            && self.cues.len() <= 200
+            && self.cues.iter().all(|c| {
+                c.fields.iter().all(clean)
+                    && (!c.fields[0].trim().is_empty() || !c.fields[1].trim().is_empty())
+                    && c.seconds > 0
+                    && c.seconds <= limit
+                    && (0..=limit - c.seconds).contains(&c.start.unwrap_or(0))
+            })
+    }
+}
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default)]
 pub(crate) struct ReportFields {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) programme: Option<Programme>,
     work: String,
     recording: String,
     composer: String,
@@ -177,7 +209,7 @@ pub(crate) struct ReportFields {
 impl ReportFields {
     pub(super) fn editor(&self) -> Value {
         json!({"work":self.work,"recording":self.recording,"composer":self.composer,
-            "lyricist":self.lyricist,"genre":self.genre,"producer":self.producer,"label":self.label})
+            "lyricist":self.lyricist,"genre":self.genre,"producer":self.producer,"label":self.label,"programme":self.programme})
     }
     fn fields(&mut self) -> [&mut String; 7] {
         [
@@ -217,6 +249,9 @@ pub(super) fn complete(app: &App, track: &Track) -> bool {
         return false;
     }
     let f = report(app, &track.id);
+    if f.programme.is_some() {
+        return false;
+    }
     [
         &f.work,
         &f.recording,
@@ -380,6 +415,7 @@ impl Rules {
         .validate()?;
         let mut report: ReportFields =
             serde_json::from_value(hit.get("report").cloned().unwrap_or_else(|| json!({})))?;
+        report.programme = None;
         report.label = field("label_hint");
         report.validate()?;
         Ok((
@@ -532,6 +568,9 @@ impl Match {
             }
         }
         let mut fields = report(app, &track.id);
+        if fields.programme.is_some() {
+            return done(app, &track.id);
+        }
         fields.merge(self.report, self.overwrite);
         let Ok(raw) = serde_json::to_string(&fields) else {
             return defer(app, &track.id);

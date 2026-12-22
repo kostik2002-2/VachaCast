@@ -123,6 +123,15 @@
       info.append(warning);
     }
     row.append(info,link);
+    if(file.ads){
+      link.textContent='Основной отчёт';
+      const ad=link.cloneNode();
+      ad.href='/admin/api/rao/ads-'+file.id;
+      ad.download='RAO-ads-'+file.id+'.xlsx';
+      ad.textContent='Музыка в рекламе';
+      ad.setAttribute('aria-label','Скачать отчёт по рекламе за '+info.textContent);
+      row.append(ad);
+    }
     return row;
   }
   async function archive() {

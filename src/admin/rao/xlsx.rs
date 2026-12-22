@@ -3,6 +3,7 @@ use anyhow::{Result, ensure};
 use std::fs::File;
 use std::io::{Seek, Write};
 pub(super) struct Row {
+    pub ad: bool,
     pub fields: [String; 7],
     pub seconds: i64,
     pub count: i64,
@@ -90,6 +91,9 @@ fn cell(w: &mut Entry<'_>, addr: &str, value: &str, style: u8) -> Result<()> {
     Ok(())
 }
 fn sheet(w: &mut Entry<'_>, q: &Quarter, h: &Details, rows: &[Row]) -> Result<()> {
+    let ads = rows.first().is_some_and(|r| r.ad);
+    let last = if ads { "G" } else { "J" };
+    let before = if ads { "F" } else { "I" };
     ensure!(rows.len() < 1048500, "Too many report rows");
     write!(
         w,
@@ -109,7 +113,11 @@ fn sheet(w: &mut Entry<'_>, q: &Quarter, h: &Details, rows: &[Row]) -> Result<()
     cell(
         w,
         "A1",
-        "ЕДИНЫЙ ОТЧЕТ ОБ ИСПОЛЬЗОВАНИИ ПРОИЗВЕДЕНИЙ, ФОНОГРАММ И ИСПОЛНЕНИЙ",
+        if ads {
+            "ОТЧЕТ ОБ ИСПОЛЬЗОВАНИИ МУЗЫКАЛЬНЫХ ПРОИЗВЕДЕНИЙ В РЕКЛАМЕ"
+        } else {
+            "ЕДИНЫЙ ОТЧЕТ ОБ ИСПОЛЬЗОВАНИИ ПРОИЗВЕДЕНИЙ, ФОНОГРАММ И ИСПОЛНЕНИЙ"
+        },
         1,
     )?;
     write!(w, "</row>")?;
@@ -122,7 +130,15 @@ fn sheet(w: &mut Entry<'_>, q: &Quarter, h: &Details, rows: &[Row]) -> Result<()
             "Отчетный период",
             &format!("с {} по {}", date(&q.from), date(&q.until)),
         ),
-        (6, "Вид отчета", "Основной отчет"),
+        (
+            6,
+            "Вид отчета",
+            if ads {
+                "Музыка в рекламе"
+            } else {
+                "Основной отчет"
+            },
+        ),
     ] {
         write!(w, r#"<row r="{n}" ht="24" customHeight="1">"#)?;
         cell(w, &format!("A{n}"), label, 4)?;
@@ -134,25 +150,35 @@ fn sheet(w: &mut Entry<'_>, q: &Quarter, h: &Details, rows: &[Row]) -> Result<()
         write!(w, "</row>")?;
     }
     write!(w, r#"<row r="7" ht="48" customHeight="1">"#)?;
-    for (i, label) in [
-        "Название произведения",
-        "Название фонограммы",
-        "Автор музыки",
-        "Автор текста",
-        "Жанр",
-        "Исполнитель (ФИО или название коллектива)",
-        "Изготовитель фонограммы",
-        "Кол-во исп-й",
-        "Длит. звучания (чч:мм:сс)",
-        "Общий хронометраж (гр.8 х гр.9)",
-    ]
-    .iter()
-    .enumerate()
-    {
+    let headings: &[&str] = if ads {
+        &[
+            "Название рекламного ролика",
+            "Название версии рекламного ролика",
+            "Название музыкального произведения",
+            "ФИО авторов",
+            "Длительность звучания",
+            "Количество исполнений",
+            "Общий хронометраж (гр.5 × гр.6)",
+        ]
+    } else {
+        &[
+            "Название произведения",
+            "Название фонограммы",
+            "Автор музыки",
+            "Автор текста",
+            "Жанр",
+            "Исполнитель (ФИО или название коллектива)",
+            "Изготовитель фонограммы",
+            "Кол-во исп-й",
+            "Длит. звучания (чч:мм:сс)",
+            "Общий хронометраж (гр.8 х гр.9)",
+        ]
+    };
+    for (i, label) in headings.iter().enumerate() {
         cell(w, &format!("{}7", (65 + i as u8) as char), label, 1)?;
     }
     write!(w, r#"</row><row r="8">"#)?;
-    for i in 1..=10 {
+    for i in 1..=headings.len() {
         write!(w, r#"<c s="4"><v>{i}</v></c>"#)?;
     }
     write!(w, "</row>")?;
@@ -169,7 +195,7 @@ fn sheet(w: &mut Entry<'_>, q: &Quarter, h: &Details, rows: &[Row]) -> Result<()
             * 16)
             .clamp(28, 220);
         write!(w, r#"<row r="{n}" ht="{height}" customHeight="1">"#)?;
-        for (j, v) in row.fields.iter().enumerate() {
+        for (j, v) in row.fields.iter().take(if ads { 4 } else { 7 }).enumerate() {
             cell(
                 w,
                 &format!("{}{n}", (65 + j as u8) as char),
@@ -180,6 +206,15 @@ fn sheet(w: &mut Entry<'_>, q: &Quarter, h: &Details, rows: &[Row]) -> Result<()
 
         let d = row.seconds as f64 / 86400.;
         total += row.count * row.seconds;
+        if ads {
+            write!(
+                w,
+                r#"<c r="E{n}" s="3"><v>{d}</v></c><c r="F{n}"><v>{}</v></c><c r="G{n}" s="3"><f>E{n}*F{n}</f><v>{}</v></c></row>"#,
+                row.count,
+                d * row.count as f64
+            )?;
+            continue;
+        }
         write!(
             w,
             r#"<c r="H{n}"><v>{}</v></c><c r="I{n}" s="3"><v>{d}</v></c><c r="J{n}" s="3"><f>H{n}*I{n}</f><v>{}</v></c></row>"#,
@@ -198,11 +233,11 @@ fn sheet(w: &mut Entry<'_>, q: &Quarter, h: &Details, rows: &[Row]) -> Result<()
     let formula = if rows.is_empty() {
         "0".into()
     } else {
-        format!("SUM(J9:J{})", n - 1)
+        format!("SUM({last}9:{last}{})", n - 1)
     };
     write!(
         w,
-        r#"<c r="J{n}" s="3"><f>{formula}</f><v>{}</v></c></row>"#,
+        r#"<c r="{last}{n}" s="3"><f>{formula}</f><v>{}</v></c></row>"#,
         total as f64 / 86400.
     )?;
     let sign = n + 2;
@@ -216,7 +251,7 @@ fn sheet(w: &mut Entry<'_>, q: &Quarter, h: &Details, rows: &[Row]) -> Result<()
     )?;
     write!(
         w,
-        r#"</row></sheetData><mergeCells count="8"><mergeCell ref="A1:J1"/><mergeCell ref="B2:J2"/><mergeCell ref="B3:J3"/><mergeCell ref="B4:D4"/><mergeCell ref="B5:J5"/><mergeCell ref="B6:J6"/><mergeCell ref="A{n}:I{n}"/><mergeCell ref="C{sign}:J{sign}"/></mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>"#
+        r#"</row></sheetData><mergeCells count="8"><mergeCell ref="A1:{last}1"/><mergeCell ref="B2:{last}2"/><mergeCell ref="B3:{last}3"/><mergeCell ref="B4:D4"/><mergeCell ref="B5:{last}5"/><mergeCell ref="B6:{last}6"/><mergeCell ref="A{n}:{before}{n}"/><mergeCell ref="C{sign}:{last}{sign}"/></mergeCells><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/></worksheet>"#
     )?;
     Ok(())
 }

@@ -111,12 +111,53 @@ fn rows(c: &Connection, q: &Quarter) -> Result<Vec<xlsx::Row>> {
         let title: String = r.get(1)?;
         let fields: serde_json::Value =
             serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or_default();
+        if let Some(value) = fields.get("programme").filter(|v| !v.is_null()) {
+            let programme: autofill::Programme = serde_json::from_value(value.clone())?;
+            let ad = programme.kind == "ad";
+            for cue in programme.cues {
+                let mut values = cue.fields;
+                if ad {
+                    let name = if values[0].is_empty() {
+                        values[1].clone()
+                    } else {
+                        values[0].clone()
+                    };
+                    let authors = if values[2] == values[3] {
+                        values[2].clone()
+                    } else {
+                        values[2..4]
+                            .iter()
+                            .filter(|v| !v.is_empty())
+                            .cloned()
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    };
+                    values = [
+                        title.clone(),
+                        programme.version.clone(),
+                        name,
+                        authors,
+                        String::new(),
+                        String::new(),
+                        String::new(),
+                    ];
+                }
+                data.push(xlsx::Row {
+                    ad,
+                    fields: values,
+                    seconds: cue.seconds,
+                    count: r.get(4)?,
+                });
+            }
+            continue;
+        }
         let field = |k: &str| fields[k].as_str().unwrap_or("").trim().to_owned();
         let mut recording = field("recording");
         if recording.is_empty() && title != "Без названия" {
             recording = title;
         }
         data.push(xlsx::Row {
+            ad: false,
             fields: [
                 field("work"),
                 recording,
@@ -130,6 +171,15 @@ fn rows(c: &Connection, q: &Quarter) -> Result<Vec<xlsx::Row>> {
             count: r.get(4)?,
         });
     }
+    data.sort_by(|a, b| (a.ad, &a.fields, a.seconds).cmp(&(b.ad, &b.fields, b.seconds)));
+    data.dedup_by(|a, b| {
+        if a.ad == b.ad && a.fields == b.fields && a.seconds == b.seconds {
+            b.count += a.count;
+            true
+        } else {
+            false
+        }
+    });
     data.sort_by_cached_key(|r| {
         (
             r.fields[0].is_empty(),
@@ -153,6 +203,7 @@ fn maintain(root: &Path, c: &Connection, now: i64) -> Result<()> {
         else {
             continue;
         };
+        let id = id.strip_prefix("ads-").unwrap_or(id);
         if let Some((y, n)) = id.split_once("-Q")
             && y.len() == 4
             && y.bytes().all(|b| b.is_ascii_digit())
@@ -183,7 +234,11 @@ fn maintain(root: &Path, c: &Connection, now: i64) -> Result<()> {
         }
         let active:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM plays WHERE started>=?1 AND started<?2 AND status='playing')",[q.start,q.end],|r|r.get(0))?;
         ensure!(!active, "Waiting for a playout to finish");
-        let tracks = rows(c, &q)?;
+        let (ads, tracks): (Vec<_>, Vec<_>) = rows(c, &q)?.into_iter().partition(|r| r.ad);
+        let advertising = dir.join(format!("RAO-ads-{}.xlsx", q.id));
+        if !ads.is_empty() {
+            atomic(&advertising, |f| xlsx::make(f, &q, &header, &ads))?;
+        }
         atomic(&path, |f| xlsx::make(f, &q, &header, &tracks))?;
     }
     Ok(())
@@ -219,10 +274,15 @@ fn serve(root: &Path, action: Action) -> Result<Response> {
     let periods = periods(&c, crate::now() as i64)?;
     match action {
         Action::File(id) => {
-            let Some(q) = periods.iter().find(|q| q.id == id) else {
+            let period = id.strip_prefix("ads-").unwrap_or(&id);
+            let Some(q) = periods.iter().find(|q| q.id == period) else {
                 return Ok(StatusCode::NOT_FOUND.into_response());
             };
-            let name = filename(q);
+            let name = if period == id {
+                filename(q)
+            } else {
+                format!("RAO-ads-{}.xlsx", q.id)
+            };
             let path = dir.join(&name);
             if !path.try_exists()? || !path.symlink_metadata()?.is_file() {
                 return Ok(StatusCode::NOT_FOUND.into_response());
@@ -267,6 +327,11 @@ fn serve(root: &Path, action: Action) -> Result<Response> {
             let files: Vec<_> = periods
                 .into_iter()
                 .filter(|q| dir.join(filename(q)).is_file())
+                .map(|q| {
+                    let mut v = json!(q);
+                    v["ads"] = json!(dir.join(format!("RAO-ads-{}.xlsx", q.id)).is_file());
+                    v
+                })
                 .collect();
             Ok(Json(json!({"header":details(&dir)?,"files":files})).into_response())
         }

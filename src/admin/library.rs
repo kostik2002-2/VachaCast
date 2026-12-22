@@ -226,6 +226,17 @@ async fn save(
         if input.report_revision.as_deref() != Some(&autofill::report_revision(&current)) {
             return changed();
         }
+        if fields
+            .programme
+            .as_ref()
+            .is_some_and(|p| !p.valid(track.duration))
+        {
+            return error(
+                StatusCode::BAD_REQUEST,
+                "cue",
+                "Проверьте названия и длительность музыки в записи.",
+            );
+        }
         if fields.validate().is_err() {
             return error(
                 StatusCode::BAD_REQUEST,
@@ -598,7 +609,12 @@ pub(super) fn routes() -> Router<App> {
     Router::new()
         .route("/admin/thumbs/v1/{name}", get(thumbnail))
         .route("/admin/tracks/{id}", get(editor))
-        .route("/admin/api/tracks/{id}", get(detail).post(save))
+        .route(
+            "/admin/api/tracks/{id}",
+            get(detail)
+                .post(save)
+                .layer(DefaultBodyLimit::max(512 * 1024)),
+        )
         .route("/admin/api/tracks/{id}/metadata", post(reload_metadata))
         .route("/admin/api/tracks/{id}/audio", get(preview))
         .route("/admin/api/tracks/{id}/delete", post(delete))

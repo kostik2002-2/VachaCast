@@ -33,6 +33,21 @@
             <div class="mb-3"><label for="edit-title" class="form-label">Название трека</label><input id="edit-title" class="form-control" type="text" maxlength="1024" required></div>
             <div class="mb-3"><label for="edit-album" class="form-label">Альбом</label><input id="edit-album" class="form-control" type="text" maxlength="1024"></div>
             <div id="report-editor" hidden>
+              <label class="form-label" for="record-kind">Тип записи</label>
+              <select id="record-kind" class="form-select mb-3"><option value="music">Музыка</option><option value="show">Авторская программа</option><option value="ad">Реклама</option></select>
+              <section id="programme" hidden>
+                <label id="version-row" class="mb-3 w-100">Версия ролика<input id="ad-version" class="form-control" maxlength="240" placeholder="Например, зимняя"></label>
+                <h3 id="music-heading" class="h5"></h3>
+                <p id="cue-info" class="small text-secondary"></p>
+                <div id="audio-slot" class="sticky-top bg-body py-2"></div>
+                <div id="cue-list"></div>
+                <label for="cue-search" class="form-label">Добавить из медиатеки</label>
+                <input id="cue-search" class="form-control" type="search" placeholder="Исполнитель или название" autocomplete="off">
+                <div class="list-group mt-1" id="cue-results"></div>
+                <button type="button" class="btn btn-outline-primary my-3" id="cue-manual">Добавить вручную</button>
+                <p id="cue-summary" class="small text-secondary" role="status"></p>
+              </section>
+              <div id="music-fields">
               <details class="mb-3"><summary class="mb-2">Показать дополнительную информацию</summary>
                 <div class="mb-3"><label for="report-work" class="form-label">Название произведения</label><input id="report-work" data-report-field="work" class="form-control" type="text" maxlength="1024"></div>
                 <div class="mb-3"><label for="report-recording" class="form-label">Название фонограммы</label><input id="report-recording" data-report-field="recording" class="form-control" type="text" maxlength="1024"></div>
@@ -44,14 +59,14 @@
                 <div id="label-hint" class="form-text mb-3" hidden>Лейбл релиза: <strong id="label-name"></strong>. Проверьте, кто изготовил фонограмму. <button id="use-label" type="button" class="btn btn-sm btn-outline-secondary">Подставить лейбл</button></div>
               </details>
               <button id="refresh-metadata" class="btn btn-outline-primary mb-3" type="button">Обновить метаданные</button>
-              <p id="refresh-status" class="small mb-3" role="status"></p>
+              <p id="refresh-status" class="small mb-3" role="status"></p></div>
             </div>
             <button id="save-metadata" class="btn btn-primary" type="submit">Сохранить данные</button>
           </form>
           <p id="metadata-status" class="small text-success mt-3 mb-0" role="status" aria-live="polite"></p>
           <hr class="my-4">
-          <label for="editor-audio" class="form-label">Прослушать трек</label>
-          <audio id="editor-audio" class="w-100" controls preload="none"></audio>
+          <div id="audio-home"><label for="editor-audio" class="form-label">Прослушать трек</label>
+          <audio id="editor-audio" class="w-100" controls preload="none"></audio></div>
           <p class="small text-secondary mt-3 mb-0">Прослушивание не меняет эфир. Новые данные и обложка появятся в эфире при следующем проигрывании трека.</p>
         </div></section>
       </div>
