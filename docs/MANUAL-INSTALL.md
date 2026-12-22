@@ -59,16 +59,16 @@ docker compose version
 ```sh
 mkdir /root/vachacast-download
 cd /root/vachacast-download
-curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.6.0/VachaCast-0.6.0-linux-x86_64.tar.gz
-curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.6.0/SHA256SUMS.txt
-sha256sum --check --ignore-missing SHA256SUMS.txt
+curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.8.24/VachaCast-0.8.24-linux-x86_64.tar.gz
+curl -fLO https://github.com/kostik2002-2/VachaCast/releases/download/v0.8.24/INSTALL-SHA256SUMS.txt
+sha256sum --check --ignore-missing INSTALL-SHA256SUMS.txt
 ```
 
 Продолжайте только если для серверного архива показано `OK`. Если каталог загрузки уже существует, используйте новый пустой каталог. Не перезаписывайте старые файлы вслепую.
 
 ```sh
 mkdir /opt/vachacast
-tar -xzf VachaCast-0.6.0-linux-x86_64.tar.gz --no-same-owner -C /opt/vachacast
+tar -xzf VachaCast-0.8.24-linux-x86_64.tar.gz --no-same-owner -C /opt/vachacast
 cd /opt/vachacast
 ```
 
@@ -115,7 +115,7 @@ docker compose -p vachacast -f compose.json logs --tail=80 https
 После запуска подключите проверку подписанных обновлений:
 
 ```sh
-python3 updater/install.py --root /opt/vachacast --public-key /opt/vachacast/updater/release-public.pem --current-version 0.6.0 --project vachacast --enable-timer
+python3 updater/install.py --root /opt/vachacast --public-key /opt/vachacast/updater/release-public.pem --current-version 0.8.24 --project vachacast --enable-timer
 ```
 
 Команда не перезапускает эфир. Новые версии устанавливаются только по кнопке
@@ -149,4 +149,4 @@ docker compose -p vachacast -f compose.json stop
 
 В архиве нет музыки, базы, паролей или Docker-образов. В него входят движок, Dockerfile, конфигурационные модули, готовый сайт и лицензии Rust-зависимостей. Версии Debian-пакетов определяются при сборке образа на вашем VPS.
 
-Проверка ручной конфигурации и изолированного запуска описана в [RELEASE-0.6.0.md](RELEASE-0.6.0.md). Публичный ACME, конкретный firewall провайдера и все устройства пользователя этим локальным тестом не воспроизводятся.
+Проверка ручной конфигурации и изолированного запуска описана в [RELEASE-0.8.24.md](RELEASE-0.8.24.md). Публичный ACME, конкретный firewall провайдера и все устройства пользователя этим локальным тестом не воспроизводятся.

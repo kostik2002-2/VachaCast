@@ -1,4 +1,4 @@
-# Signed engine updates (0.6.0)
+# Signed engine updates (0.8.24)
 
 The owner panel checks hourly for a newer stable release from `kostik2002-2/VachaCast`.
 “Доступно обновление” appears only for a newer version with a valid Ed25519-signed
@@ -7,14 +7,14 @@ confirmation. Checks do not install updates automatically.
 
 ## One-time host setup
 
-Existing installations require an operator to install the 0.6.0 engine and host
-helper once. Windows wizard 0.4.3 enables the helper for new installations;
+Existing installations require an operator to install the 0.8.24 engine and host
+helper once. Windows wizard 0.4.4 enables the helper for new installations;
 it does not upgrade existing stations.
 Copy the release's `updater/` directory into the installation, verify the release
 and public key through a trusted channel, then run as root (adjust paths/project/port):
 
 ```sh
-python3 /opt/vachacast/updater/install.py --root /opt/vachacast --public-key /opt/vachacast/updater/release-public.pem --current-version 0.6.0 --project vachacast --api-url http://127.0.0.1:18880 --enable-timer
+python3 /opt/vachacast/updater/install.py --root /opt/vachacast --public-key /opt/vachacast/updater/release-public.pem --current-version 0.8.24 --project vachacast --api-url http://127.0.0.1:18880 --enable-timer
 ```
 
 Requires Linux x86-64, Python 3, OpenSSL with Ed25519, Docker Compose, systemd,
@@ -23,44 +23,9 @@ The engine stays unprivileged and receives no Docker socket. A root host worker
 reads a bounded request file; it accepts only a check or an explicitly selected
 newer version. It cannot accept custom download URLs or shell commands.
 
-## First upgrade from 0.5.1
+## Обновление ранних установок
 
-This procedure is for the standard root-owned installation at `/opt/vachacast`,
-project `vachacast`, loopback API port 18880, with no updater installed yet.
-Keep an independent backup as described in BACKUP.md. Use the actual installed
-old version in `--current-version`; do not mark an old engine as 0.6.0.
-
-Run in a root shell. The subshell stops on an error, and the download directory
-must be new. Check the release/public key through a trusted channel before running
-downloaded code. No music or site directory is extracted over the installation.
-
-```sh
-(
-set -eu
-test ! -e /opt/vachacast/updater
-mkdir /root/vachacast-update-0.6.0
-cd /root/vachacast-update-0.6.0
-base=https://github.com/kostik2002-2/VachaCast/releases/download/v0.6.0
-curl -fLO "$base/VachaCast-0.6.0-linux-x86_64.tar.gz"
-curl -fLO "$base/VachaCast-update.json"
-curl -fLO "$base/VachaCast-update.json.sig"
-curl -fLO "$base/VachaCast-0.6.0-linux-x86_64.engine"
-curl -fLO "$base/SHA256SUMS.txt"
-sha256sum --check --ignore-missing SHA256SUMS.txt
-tar -xzf VachaCast-0.6.0-linux-x86_64.tar.gz --no-same-owner updater/agent.py updater/install.py updater/release-public.pem
-python3 updater/install.py --root /opt/vachacast --public-key /root/vachacast-update-0.6.0/updater/release-public.pem --current-version 0.5.1 --project vachacast
-python3 /opt/vachacast/updater/agent.py --root /opt/vachacast --install-staged /root/vachacast-update-0.6.0
-python3 -c 'import json,urllib.request; s=json.load(urllib.request.urlopen("http://127.0.0.1:18880/healthz",timeout=10)); assert s["healthy"] and s["version"]=="0.6.0", "Upgrade not verified"; print("0.6.0 verified")'
-python3 updater/install.py --root /opt/vachacast --public-key /root/vachacast-update-0.6.0/updater/release-public.pem --current-version 0.6.0 --project vachacast --enable-timer
-)
-```
-
-OpenSSL with Ed25519, Python 3, Docker Compose and systemd must already be
-available. If the updater directory exists, stop and inspect its version,
-configuration and pending transaction rather than overwriting it. Check real
-playback afterwards; HLS needs to rebuild its delay. The staged command's exit
-code alone is not proof of success: the explicit health/version assertion above
-must pass before enabling the timer.
+Для 0.5.1 без службы обновлений сначала сделайте независимую резервную копию по [инструкции](BACKUP.md). Старый пакет перехода на 0.6.0 снят с публикации. Не запускайте мастер поверх работающей станции. Перед миграцией проверьте восстановление на отдельном сервере.
 
 ## Status file permissions
 
@@ -106,5 +71,5 @@ Use `tools/sign_update.py --help` to prepare:
 
 Upload these three assets to the matching stable GitHub release after testing
 the exact signed binary, upgrade, failure recovery and real audio. Preparing
-local assets does not publish them. The 0.6.0 server archive additionally
+local assets does not publish them. The 0.8.24 server archive additionally
 contains dependency notices; binary-only updates reuse the existing runtime.

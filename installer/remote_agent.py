@@ -288,7 +288,7 @@ def compose_config(domain, net, caddy_image="caddy:2", existing_proxy=False):
             "logging": {"driver": "json-file", "options": {"max-size": "5m", "max-file": "3"}}}
     def service(name, **values):
         return {**base, "networks": {"radio": {"ipv4_address": str(net.network_address + name)}}, **values}
-    image = "vachacast:0.6.0"
+    image = "vachacast:0.8.24"
     engine = service(2, image=image, build={"context": ".", "dockerfile": "Dockerfile.runtime"},
         mem_limit="512m", cpus=1.0, pids_limit=96,
         ports=["127.0.0.1:18880:18880"],
@@ -343,7 +343,7 @@ def connect_updates():
     run(["openssl", "version"], timeout=10)
     run([sys.executable, str(ROOT / "updater/install.py"), "--root", str(ROOT),
          "--public-key", str(ROOT / "updater/release-public.pem"),
-         "--current-version", "0.6.0", "--project", PROJECT, "--enable-timer"], timeout=60)
+         "--current-version", "0.8.24", "--project", PROJECT, "--enable-timer"], timeout=60)
 
 def install(config):
     password = validate_password(config.get("admin_password"))

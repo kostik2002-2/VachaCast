@@ -67,7 +67,7 @@ def main():
             info.uname = info.gname = "root"
             with p.open("rb") as f:
                 tar.addfile(info, f)
-    release = {"installer_version": "0.4.3", "engine_version": "0.6.0", "target": "x86_64-linux-musl",
+    release = {"installer_version": "0.4.4", "engine_version": "0.8.24", "target": "x86_64-linux-musl",
                "runtime_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
                "engine_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
                "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
