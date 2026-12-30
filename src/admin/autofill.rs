@@ -345,7 +345,17 @@ impl Rules {
     ) -> Result<(Option<Vec<u8>>, ReportFields)> {
         let (artist, title) = self.terms(t, name).unwrap_or_default();
         let fp = input.and_then(|f| fingerprint(f).ok()).unwrap_or_default();
-        if fp.is_empty() && artist.is_empty() {
+        let hint = name
+            .rsplit(['/', '\\'])
+            .next()
+            .and_then(|s| Path::new(s).file_stem())
+            .and_then(|s| s.to_str())
+            .unwrap_or_default()
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(360)
+            .collect::<String>();
+        if fp.is_empty() && artist.is_empty() && hint.is_empty() {
             return Ok((None, ReportFields::default()));
         }
         let (state, credential) = auth(app);
@@ -357,6 +367,10 @@ impl Rules {
         "report":true,"album":if overwrite || missing(&t.album){""}else{&t.album},"cover":overwrite || t.art=="/covers/fallback.svg","fingerprint":fp,"token":credential,
         "artist_tag":!overwrite && !missing(&t.artist),"title_tag":!overwrite && !missing(&t.title)});
         query["async"] = json!(true);
+        query["hint"] = json!(hint);
+        if query.to_string().len() > 7900 {
+            query["hint"] = json!("");
+        }
         if overwrite {
             query["refresh"] = json!(token());
         }
@@ -395,6 +409,10 @@ impl Rules {
         let field = |k: &str| hit[k].as_str().unwrap_or("").trim().to_owned();
         ensure!(
             (hit["recognized"] == true && !fp.is_empty())
+                || (hit["catalog_verified"] == true
+                    && (!artist.is_empty() || !hint.is_empty())
+                    && !key(&field("artist")).is_empty()
+                    && !key(&field("title")).is_empty())
                 || (key(&field("artist")) == key(&artist) && key(&field("title")) == key(&title)),
             "Unexpected result"
         );
