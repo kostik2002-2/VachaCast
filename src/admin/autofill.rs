@@ -156,6 +156,14 @@ pub(super) fn routes() -> Router<App> {
 fn missing(s: &str) -> bool {
     s.trim().is_empty() || s == "Без названия"
 }
+fn artist_key(s: &str) -> String {
+    let normalized = key(s);
+    if normalized.is_empty() && !missing(s) && !s.chars().any(char::is_control) {
+        return s.trim().to_owned();
+    }
+    normalized
+}
+
 fn key(s: &str) -> String {
     s.to_lowercase()
         .chars()
@@ -330,7 +338,7 @@ impl Rules {
         } else {
             &t.title
         };
-        if key(artist).is_empty() || key(title).is_empty() {
+        if artist_key(artist).is_empty() || key(title).is_empty() {
             return None;
         }
         Some((artist.into(), title.into()))
@@ -371,7 +379,13 @@ impl Rules {
         if query.to_string().len() > 7900 {
             query["hint"] = json!("");
         }
-        if overwrite {
+        if overwrite
+            && app.db.connection.lock().unwrap().query_row(
+                "SELECT attempts=0 FROM metadata_queue WHERE track_id=?1",
+                [&t.id],
+                |r| r.get::<_, bool>(0),
+            )?
+        {
             query["refresh"] = json!(token());
         }
         if query.to_string().len() > 8192 {
@@ -407,15 +421,15 @@ impl Rules {
             return Ok((None, ReportFields::default()));
         }
         let field = |k: &str| hit[k].as_str().unwrap_or("").trim().to_owned();
-        ensure!(
-            (hit["recognized"] == true && !fp.is_empty())
-                || (hit["catalog_verified"] == true
-                    && (!artist.is_empty() || !hint.is_empty())
-                    && !key(&field("artist")).is_empty()
-                    && !key(&field("title")).is_empty())
-                || (key(&field("artist")) == key(&artist) && key(&field("title")) == key(&title)),
-            "Unexpected result"
-        );
+        let matched_artist = artist_key(&field("artist"));
+        let matched_title = key(&field("title"));
+        let identified = (hit["recognized"] == true && !fp.is_empty())
+            || (hit["catalog_verified"] == true && (!artist.is_empty() || !hint.is_empty()))
+            || (matched_artist == artist_key(&artist) && matched_title == key(&title));
+        if !identified || matched_artist.is_empty() || matched_title.is_empty() {
+            tracing::warn!("Rejected catalogue result, skipping automatic retries");
+            return Ok((None, ReportFields::default()));
+        }
         for (value, k) in [
             (&mut t.artist, "artist"),
             (&mut t.title, "title"),
@@ -902,4 +916,13 @@ fn label_is_only_a_hint() {
     assert_eq!(old.editor()["label"], "Example");
     let stored = serde_json::to_value(old).unwrap();
     assert!(stored.get("label").is_none() && stored.get("isrc").is_none());
+}
+
+#[test]
+fn symbolic_artists_are_distinct() {
+    assert_eq!(artist_key(" ##### "), "#####");
+    assert_ne!(artist_key("#####"), artist_key("####"));
+    assert_ne!(artist_key("#####"), artist_key(""));
+    assert_eq!(artist_key("   "), "");
+    assert_eq!(artist_key("AC/DC"), "acdc");
 }
