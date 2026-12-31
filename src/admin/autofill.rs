@@ -738,9 +738,24 @@ fn done(app: &App, id: &str) {
 }
 pub(super) fn status(app: &App, id: Option<&str>) -> Value {
     let db = app.db.connection.lock().unwrap();
-    let (count,waiting):(i64,i64)=db.query_row("SELECT count(*),coalesce(sum(attempts>0),0) FROM metadata_queue WHERE (?1 IS NULL OR track_id=?1) AND EXISTS(SELECT 1 FROM metadata_extension WHERE enabled=1)",[id],|r|Ok((r.get(0)?,r.get(1)?))).unwrap_or_default();
+    let mut tracks = std::collections::BTreeMap::new();
+    let mut waiting = 0;
+    if let Ok(mut statement) = db.prepare(
+        "SELECT track_id, attempts>0 AND due>unixepoch() FROM metadata_queue
+         WHERE (?1 IS NULL OR track_id=?1)
+         AND EXISTS(SELECT 1 FROM metadata_extension WHERE enabled=1)",
+    ) && let Ok(rows) =
+        statement.query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?)))
+    {
+        for (key, delayed) in rows.flatten() {
+            if delayed {
+                waiting += 1;
+            }
+            tracks.insert(key, if delayed { "waiting" } else { "searching" });
+        }
+    }
     drop(db);
-    json!({"pending":count,"waiting":waiting,"link":auth(app).0})
+    json!({"pending":tracks.len(),"waiting":waiting,"link":auth(app).0,"tracks":tracks})
 }
 pub(crate) async fn retry(app: App) {
     let _ = app.db.connection.lock().unwrap().execute(

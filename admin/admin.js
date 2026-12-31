@@ -40,6 +40,7 @@
   iconPaths['arrow-right'] = [{'fill-rule': 'evenodd', d: 'M1 8a.5.5 0 0 1 .5-.5h11.793l-3.147-3.146a.5.5 0 0 1 .708-.708l4 4a.5.5 0 0 1 0 .708l-4 4a.5.5 0 0 1-.708-.708L13.293 8.5H1.5A.5.5 0 0 1 1 8'}];
   // Bootstrap Icons v1.13.1 gear.svg; upstream SVG and MIT notice in admin/vendor.
   iconPaths['gear'] = [{"d": "M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492M5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0"}, {"d": "M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52zm-2.633.283c.246-.835 1.428-.835 1.674 0l.094.319a1.873 1.873 0 0 0 2.693 1.115l.291-.16c.764-.415 1.6.42 1.184 1.185l-.159.292a1.873 1.873 0 0 0 1.116 2.692l.318.094c.835.246.835 1.428 0 1.674l-.319.094a1.873 1.873 0 0 0-1.115 2.693l.16.291c.415.764-.42 1.6-1.185 1.184l-.291-.159a1.873 1.873 0 0 0-2.693 1.116l-.094.318c-.246.835-1.428.835-1.674 0l-.094-.319a1.873 1.873 0 0 0-2.692-1.115l-.292.16c-.764.415-1.6-.42-1.184-1.185l.159-.291A1.873 1.873 0 0 0 1.945 8.93l-.319-.094c-.835-.246-.835-1.428 0-1.674l.319-.094A1.873 1.873 0 0 0 3.06 4.377l-.16-.292c-.415-.764.42-1.6 1.185-1.184l.292.159a1.873 1.873 0 0 0 2.692-1.115z"}];
+  iconPaths.clock = [{fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round',d:'M15 8a7 7 0 1 1-14 0 7 7 0 1 1 14 0M8 4v4l3 2'}];
   function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     for (const [key, value] of Object.entries({viewBox: '0 0 16 16', fill: 'currentColor', class: 'bi bi-' + name, 'aria-hidden': 'true', focusable: 'false'})) svg.setAttribute(key, value);
@@ -76,15 +77,26 @@
     const details = document.createElement('div'); details.className = 'track-description';
     const title = document.createElement('a'); title.className = 'track-name track-title-link'; title.href = editUrl; title.textContent = track.title;
     const artist = document.createElement('div'); artist.className = 'track-artist'; artist.textContent = track.artist;
-    if (track.metadata_complete) {
+    const status = track.metadata_state || (track.metadata_complete ? 'complete' : '');
+    if (status) {
       const badge = document.createElement('span');
-      badge.className = 'text-success ms-1';
-      badge.title = 'Все поля метаданных заполнены';
+      const [color, label] = {
+        searching: ['primary', 'Идёт поиск метаданных'],
+        waiting: ['warning', 'Ожидание повторной попытки'],
+        complete: ['success', 'Все поля метаданных заполнены']
+      }[status];
+      badge.className = 'metadata-badge ms-1 text-' + color;
+      badge.title = label;
       badge.setAttribute('role','img');
-      badge.setAttribute('aria-label',badge.title);
-      const mark = icon('check-lg');
-      mark.setAttribute('width','12');mark.setAttribute('height','12');
-      badge.append(mark);title.append(badge);
+      badge.setAttribute('aria-label',label);
+      if (status === 'searching') {
+        badge.classList.add('spinner-border','spinner-border-sm');
+      } else {
+        const mark = icon(status === 'waiting' ? 'clock' : 'check-lg');
+        mark.setAttribute('width','12'); mark.setAttribute('height','12');
+        badge.append(mark);
+      }
+      title.append(badge);
     }
     details.append(title, artist); group.append(coverLink, details); name.append(group);
     const membership = document.createElement('td'); membership.className = 'track-playlist';
@@ -181,6 +193,14 @@
     }else{el.hidden=true;return;}
     el.hidden=false;
   }
+  function applyQueue(data) {
+    const queue = data.recognition;
+    for (const track of data.items) {
+      const state = queue?.tracks?.[track.id];
+      track.metadata_state = state && ['pending','required'].includes(queue.link) ? 'waiting' : state;
+    }
+  }
+  const queueKey = data => JSON.stringify(data.recognition);
   const stillSearching = data => data.autofill_pending || data.recognition?.pending > 0;
   function followAutofill(controller, url, previous, delay = 900) {
     const signal = controller.signal;
@@ -195,7 +215,7 @@
         // Check the queue independently of the first library snapshot.
         const state = await request('/admin/api/autofill/status', {signal});
         if (signal.aborted || !csrf) return;
-        if (stillSearching(state) && state.recognition.pending === previous) {
+        if (stillSearching(state) && queueKey(state) === previous) {
           showRecognition(state);
           followAutofill(controller, url, previous, state.recognition.waiting ? 3000 : 1000);
           return;
@@ -206,6 +226,7 @@
           followAutofill(controller, url, previous);
           return;
         }
+        applyQueue(data);
         const changed=data.items.filter(t=>{
           const old=visibleTracks.find(v=>v.id===t.id);
           return old && ['artist','title','album','art'].some(k=>old[k]!==t[k]);
@@ -223,7 +244,7 @@
         } else {
           data.items.forEach((fresh, index) => {
             const track = visibleTracks[index];
-            if (['artist','title','album','art','metadata_complete'].some(k => track[k] !== fresh[k])) {
+            if (['artist','title','album','art','metadata_complete','metadata_state'].some(k => track[k] !== fresh[k])) {
               rows.children[index].replaceWith(trackRow(fresh));
               visibleTracks[index] = fresh;
             }
@@ -231,7 +252,7 @@
         }
         updateStats(data.media_stats);
         if (stillSearching(data) || stillSearching(state)) {
-          followAutofill(controller, url, data.recognition?.pending);
+          followAutofill(controller, url, queueKey(data));
         }
       } catch (error) {
         if (error.name !== 'AbortError' && csrf) followAutofill(controller, url, previous, Math.min(delay * 2,10000));
@@ -249,10 +270,11 @@
       const lastPage = Math.max(0, Math.ceil(total / pageSize) - 1);
       if (page > lastPage) { page = lastPage; await library(); return; }
       playlistOptions(data);
+      applyQueue(data);
       visibleTracks = data.items; total = data.total; pageSize = data.page_size; $('tracks').replaceChildren(...data.items.map(trackRow));
       updateStats(data.media_stats);
       showRecognition(data);
-      if (afterUpload || stillSearching(data)) followAutofill(controller, url, data.recognition?.pending);
+      if (afterUpload || stillSearching(data)) followAutofill(controller, url, queueKey(data));
       $('track-count').textContent = '(' + total + ')';
       $('empty').textContent = $('search').value.trim() ? 'По этому запросу ничего не найдено.' : filter === 'unassigned' ? 'Неназначенных треков нет.' : filter === 'duplicates' ? 'Дубликатов нет.' : filter !== 'all' ? 'Плейлист пока пуст. Выберите треки в библиотеке и перенесите их сюда.' : 'В библиотеке пока нет треков. Загрузите первый файл.';
       $('empty').hidden = data.items.length !== 0;

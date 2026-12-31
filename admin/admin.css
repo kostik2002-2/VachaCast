@@ -9,6 +9,9 @@ body { background: #f5f6f8; color: #20242b; }
 .track-cover { width: 48px; height: 48px; object-fit: cover; border-radius: .4rem; flex-shrink: 0; background: #e5e7eb; }
 .track-description { min-width: 0; overflow-wrap: anywhere; }
 .track-name { font-weight: 600; }
+.metadata-badge { display: inline-block; width: 12px; height: 12px; vertical-align: -.05em; }
+.metadata-badge svg { display: block; width: 12px; height: 12px; }
+.metadata-badge.spinner-border { width: 12px; height: 12px; border-width: 2px; }
 .track-cover-link { display: block; flex-shrink: 0; border-radius: .4rem; }
 .track-title-link { color: inherit; text-decoration: none; }
 .track-title-link:hover { color: #0d6efd; text-decoration: underline; }
