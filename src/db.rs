@@ -166,6 +166,7 @@ impl Db {
             INSERT OR IGNORE INTO extensions(id,rao,access) VALUES(1,EXISTS(SELECT 1 FROM metadata_extension),lower(hex(randomblob(32))));
             CREATE TABLE IF NOT EXISTS report_preferences(id INTEGER PRIMARY KEY CHECK(id=1),enabled INTEGER NOT NULL);
             INSERT OR IGNORE INTO report_preferences VALUES(1,1);
+            CREATE TABLE IF NOT EXISTS delivery_receipts(job TEXT PRIMARY KEY, due INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS recognition_jobs(track_id TEXT PRIMARY KEY REFERENCES metadata_queue(track_id) ON DELETE CASCADE, job TEXT NOT NULL);
             CREATE TRIGGER IF NOT EXISTS recognition_job AFTER INSERT ON metadata_refresh BEGIN INSERT OR REPLACE INTO recognition_jobs VALUES(NEW.track_id,lower(hex(randomblob(32)))); END;
             CREATE TABLE IF NOT EXISTS smart_transitions(id INTEGER PRIMARY KEY CHECK(id=1));
@@ -272,13 +273,14 @@ impl Db {
         self.edit_track_with_report(t, None)
     }
     pub fn edit_track_with_report(&self, t: &Track, report: Option<&str>) -> Result<()> {
-        self.edit_track_with_hint(t, report, None)
+        self.edit_track_with_hint(t, report, None, None)
     }
     pub fn edit_track_with_hint(
         &self,
         t: &Track,
         report: Option<&str>,
         hint: Option<&str>,
+        receipt: Option<&str>,
     ) -> Result<()> {
         let tx = self.connection.lock().unwrap();
         let c = tx.unchecked_transaction()?;
@@ -292,6 +294,13 @@ impl Db {
         }
         if let Some(fields) = report {
             c.execute("INSERT INTO track_report_fields VALUES(?1,?2) ON CONFLICT(track_id) DO UPDATE SET fields=excluded.fields",params![t.id,fields])?;
+        }
+        if let Some(job) = receipt {
+            c.execute(
+                "INSERT OR IGNORE INTO delivery_receipts(job) VALUES(?1)",
+                [job],
+            )?;
+            c.execute("DELETE FROM metadata_queue WHERE track_id=?1", [&t.id])?;
         }
         c.commit()?;
         Ok(())
@@ -502,6 +511,12 @@ impl Db {
             None::<fn(rusqlite::backup::Progress)>,
         )?;
         let c = Connection::open(path)?;
+        c.execute_batch("PRAGMA secure_delete=ON; BEGIN IMMEDIATE;
+             DELETE FROM metadata_link;
+             DELETE FROM delivery_receipts;
+             UPDATE extensions SET access=lower(hex(randomblob(32))),state='new',remaining=0,rev=0,code='';
+             UPDATE metadata_extension SET enabled=0;
+             COMMIT; VACUUM;")?;
         let check: String = c.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
         ensure!(check == "ok", "Backup integrity check failed");
         Ok(())
@@ -777,7 +792,29 @@ mod tests {
         assert!(d.history().unwrap().is_empty());
         d.end(play, "completed", 130.).unwrap();
         assert_eq!(d.history().unwrap().len(), 1);
-        d.backup(&root.join("copy.sqlite3")).unwrap();
+        let key: String = d
+            .connection
+            .lock()
+            .unwrap()
+            .query_row("SELECT access FROM extensions", [], |row| row.get(0))
+            .unwrap();
+        let path = root.join("copy.sqlite3");
+        d.backup(&path).unwrap();
+        assert!(
+            !std::fs::read(&path)
+                .unwrap()
+                .windows(key.len())
+                .any(|part| part == key.as_bytes())
+        );
+        assert_eq!(
+            d.connection
+                .lock()
+                .unwrap()
+                .query_row("SELECT access FROM extensions", [], |row| row
+                    .get::<_, String>(0))
+                .unwrap(),
+            key
+        );
         d.disable(&q[0].1).unwrap();
         assert_eq!(d.tracks().unwrap().len(), 1);
         assert_eq!(d.catalog().unwrap().len(), 2);

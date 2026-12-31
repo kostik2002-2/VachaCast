@@ -18,8 +18,8 @@ pub(super) enum Package {
 impl Package {
     fn digest(self) -> &'static str {
         match self {
-            Self::Reports => "f80019825a04bb2cab6323f78ee9a98c8cdb288ac3698d43e2195fb81b9dbaac",
-            Self::Tags => "72364a1a85889358241c7039ef92c81a0d312b1c9c4f803c6b949693dca25c26",
+            Self::Reports => "5815626971b224d530404a623da4cc05814c0c7841eb044fa90b120fa095fc45",
+            Self::Tags => "21085c84a1566d0cf0c380e49b0d99ffc612d3d59eec77c942a72d1d6c1517ba",
         }
     }
     fn path(self, root: &Path) -> PathBuf {
@@ -40,6 +40,25 @@ impl Package {
             "Invalid extension checksum"
         );
         Ok(file)
+    }
+    pub(super) fn prune(self, root: &Path) -> Result<()> {
+        if !self.ready(root) {
+            return Ok(());
+        }
+        let previous = match self {
+            Self::Reports => "f80019825a04bb2cab6323f78ee9a98c8cdb288ac3698d43e2195fb81b9dbaac",
+            Self::Tags => "72364a1a85889358241c7039ef92c81a0d312b1c9c4f803c6b949693dca25c26",
+        };
+        let path = root.join("extensions").join(previous);
+        if path.try_exists()?
+            && path.symlink_metadata()?.is_file()
+            && path.metadata()?.modified()?.elapsed().unwrap_or_default()
+                > Duration::from_secs(604800)
+        {
+            self.verified(root)?;
+            fs::remove_file(path)?;
+        }
+        Ok(())
     }
     pub(super) fn ready(self, root: &Path) -> bool {
         self.path(root).is_file()
@@ -106,7 +125,16 @@ impl Package {
     }
     pub(super) fn invoke(self, root: &Path, request: &Value, input: Option<File>) -> Result<Value> {
         let file = self.verified(root)?;
-        let mut cmd = Command::new(format!("/proc/self/fd/{}", file.as_raw_fd()));
+        let mut cmd = Command::new("/usr/bin/timeout");
+        let seconds = match self {
+            Self::Tags => "210",
+            Self::Reports => "120",
+        };
+        cmd.args(["--kill-after=3", seconds]).arg(format!(
+            "/proc/{}/fd/{}",
+            std::process::id(),
+            file.as_raw_fd()
+        ));
         cmd.env_clear()
             .env("PATH", "/usr/local/bin:/usr/bin:/bin")
             .env("LANG", "C.UTF-8");

@@ -329,7 +329,7 @@ impl ReportFields {
         }
     }
 }
-pub(super) fn complete(app: &App, track: &Track) -> bool {
+fn complete(track: &Track, f: &ReportFields) -> bool {
     if track.art == "/covers/fallback.svg"
         || [&track.artist, &track.title, &track.album]
             .iter()
@@ -337,7 +337,6 @@ pub(super) fn complete(app: &App, track: &Track) -> bool {
     {
         return false;
     }
-    let f = report(app, &track.id);
     if f.programme.is_some() {
         return false;
     }
@@ -353,6 +352,25 @@ pub(super) fn complete(app: &App, track: &Track) -> bool {
     .all(|v| !missing(v))
 }
 
+pub(super) fn completed<'a>(
+    app: &App,
+    tracks: impl Iterator<Item = &'a Track>,
+) -> std::collections::HashSet<String> {
+    let page: std::collections::HashMap<_, _> = tracks.map(|t| (t.id.as_str(), t)).collect();
+    let mut set = std::collections::HashSet::new();
+    if page.is_empty() || !fields_enabled(app) {
+        return set;
+    }
+    let ids = page.keys().copied().collect::<Vec<_>>();
+    let db = app.db.connection.lock().unwrap();
+    if let Ok(mut stmt)=db.prepare("SELECT track_id,fields FROM track_report_fields WHERE track_id IN (SELECT value FROM json_each(?1))")
+ && let Ok(rows)=stmt.query_map([json!(ids).to_string()],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))){
+ for (id,raw) in rows.flatten(){
+ if let Some(t)=page.get(id.as_str()) && let Ok(fields)=serde_json::from_str(&raw) && complete(t,&fields){set.insert(id);}
+ }
+ }
+    set
+}
 static SEARCH_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 fn search_mode() -> Option<&'static str> {
     match SEARCH_MODE.load(std::sync::atomic::Ordering::Relaxed) {
@@ -409,6 +427,7 @@ impl Package {
         app: &App,
         input: Option<fs::File>,
         overwrite: bool,
+        receipt: &mut Option<String>,
     ) -> Result<(Option<Vec<u8>>, ReportFields)> {
         let (state, credential) = auth(app);
         ensure!(
@@ -448,6 +467,9 @@ impl Package {
         }
         if hit.is_null() || hit["no_match"] == true {
             return Ok((None, ReportFields::default()));
+        }
+        if hit["delivery"] == true {
+            *receipt = Some(job);
         }
         let field = |k: &str| hit[k].as_str().unwrap_or("").trim().to_owned();
         for (value, k) in [
@@ -500,6 +522,7 @@ impl Drop for Pending {
 }
 
 struct Match {
+    receipt: Option<String>,
     metadata: Track,
     report: ReportFields,
     overwrite: bool,
@@ -544,12 +567,15 @@ fn start_search(
         let folder = app.config.root.join("admin-cover").join(token());
         let work = tokio::task::spawn_blocking(move || -> Result<Match> {
             let staging = Staging(folder.clone());
-            let (bytes, report) = rules.lookup(&mut track, &name, &app, input, overwrite)?;
+            let mut receipt = None;
+            let (bytes, report) =
+                rules.lookup(&mut track, &name, &app, input, overwrite, &mut receipt)?;
             let image = bytes
                 .filter(|_| overwrite || track.art == "/covers/fallback.svg")
                 .map(|u| cover(&folder, &u))
                 .transpose()?;
             Ok(Match {
+                receipt,
                 metadata: track,
                 report,
                 overwrite,
@@ -660,6 +686,7 @@ impl Match {
                 &updated,
                 Some(&raw),
                 (!fields.label.is_empty()).then_some(fields.label.as_str()),
+                self.receipt.as_deref(),
             )
             .is_err()
         {
@@ -669,85 +696,13 @@ impl Match {
             return defer(app, &track.id);
         }
         *track = updated;
-        done(app, &track.id);
-    }
-}
-fn write_tags(
-    input: &Path,
-    output: &Path,
-    track: &Track,
-    fields: &ReportFields,
-    cover: Option<&Path>,
-) -> Result<()> {
-    let mut command = std::process::Command::new("timeout");
-    command
-        .args([
-            "30",
-            "ffmpeg",
-            "-nostdin",
-            "-v",
-            "error",
-            "-xerror",
-            "-protocol_whitelist",
-            "file,pipe",
-            "-i",
-        ])
-        .arg(input);
-    if let Some(cover) = cover {
-        command
-            .args(["-protocol_whitelist", "file,pipe", "-i"])
-            .arg(cover);
-    }
-    command.args(["-map", "0:a:0", "-c:a", "copy", "-map_metadata", "0"]);
-    if cover.is_some() {
-        command.args([
-            "-map",
-            "1:v:0",
-            "-c:v",
-            "mjpeg",
-            "-disposition:v:0",
-            "attached_pic",
-            "-metadata:s:v:0",
-            "comment=Cover (front)",
-        ]);
-    } else {
-        command.args(["-map", "0:v?", "-c:v", "copy"]);
-    }
-    for (key, value) in [
-        ("artist", &track.artist),
-        ("title", &track.title),
-        ("album", &track.album),
-        ("RAO_WORK", &fields.work),
-        ("RAO_RECORDING", &fields.recording),
-        ("composer", &fields.composer),
-        ("lyricist", &fields.lyricist),
-        ("genre", &fields.genre),
-        ("RAO_PHONOGRAM_PRODUCER", &fields.producer),
-    ] {
-        if !missing(value) {
-            command.args(["-metadata", &format!("{key}={value}")]);
+        if self.receipt.is_none() {
+            done(app, &track.id);
         }
     }
-    let status = command
-        .args(["-id3v2_version", "3", "-write_xing", "0", "-f", "mp3"])
-        .arg(output)
-        .output()?;
-    ensure!(status.status.success(), "MP3 tag writer failed");
-    let before = fs::read(input)?;
-    let after = fs::read(output)?;
-    let left = crate::mp3::scan(&before)?;
-    let right = crate::mp3::scan(&after)?;
-    ensure!(
-        left.frames.len() == right.frames.len()
-            && left
-                .frames
-                .iter()
-                .zip(right.frames.iter())
-                .all(|(a, b)| before[a.clone()] == after[b.clone()]),
-        "MP3 audio frames changed during tag write"
-    );
-    Ok(())
 }
+mod tags;
+use tags::write_tags;
 fn defer(app: &App, id: &str) {
     let _=app.db.connection.lock().unwrap().execute("UPDATE metadata_queue SET due=unixepoch()+min(900,15*(1<<min(6,attempts))),attempts=attempts+1 WHERE track_id=?1",[id]);
 }
@@ -784,7 +739,49 @@ pub(super) fn status(app: &App, id: Option<&str>) -> Value {
     drop(db);
     json!({"rao":rao(app),"automatic":automatic,"grant":grant,"remaining":left,"pending":tracks.len(),"waiting":waiting,"link":auth(app).0,"tracks":tracks})
 }
+fn confirm(app: &App, job: &str) -> Result<()> {
+    let body = json!({"action":"delivered","access":access(app)?,"job":job}).to_string();
+    let v: Value = serde_json::from_slice(&fetch(LINK, Some(&body), 8192)?)?;
+    ensure!(v["confirmed"] == true, "Unconfirmed delivery");
+    save_quota(app, &v)?;
+    app.db
+        .connection
+        .lock()
+        .unwrap()
+        .execute("DELETE FROM delivery_receipts WHERE job=?1", [job])?;
+    Ok(())
+}
+async fn confirmations(app: App) {
+    loop {
+        let next = app
+            .db
+            .connection
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT job FROM delivery_receipts WHERE due<=unixepoch() ORDER BY due LIMIT 1",
+                [],
+                |r| r.get::<_, String>(0),
+            )
+            .ok();
+        if let Some(job) = next {
+            let copy = app.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                if confirm(&copy, &job).is_err() {
+                    let _ = copy.db.connection.lock().unwrap().execute(
+                        "UPDATE delivery_receipts SET due=unixepoch()+30 WHERE job=?1",
+                        [job],
+                    );
+                }
+            })
+            .await;
+        } else {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+    }
+}
 pub(crate) async fn retry(app: App) {
+    tokio::spawn(confirmations(app.clone()));
     let _ = app.db.connection.lock().unwrap().execute(
         "UPDATE metadata_queue SET due=unixepoch() WHERE attempts=0",
         [],

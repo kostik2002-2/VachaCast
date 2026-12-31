@@ -409,13 +409,20 @@ async fn library(
         .collect();
     library_order::sort(&mut found);
     let total = found.len();
-    let fill_enabled = autofill::fields_enabled(&app);
+    let completed = autofill::completed(
+        &app,
+        found
+            .iter()
+            .skip(query.page * LIBRARY_PAGE_SIZE)
+            .take(LIBRARY_PAGE_SIZE)
+            .map(|t| &t.track),
+    );
     let items: Vec<_> = found
         .into_iter()
         .skip(query.page * LIBRARY_PAGE_SIZE)
         .take(LIBRARY_PAGE_SIZE)
         .map(|track| {
-            let complete = fill_enabled && autofill::complete(&app, &track.track);
+            let complete = completed.contains(&track.track.id);
             let mut item = json!(track);
             item["metadata_complete"] = json!(complete);
             item

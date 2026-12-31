@@ -26,6 +26,11 @@ pub(crate) async fn worker(app: App) {
             if autofill::enabled(&copy) {
                 Package::Tags.install(&copy.config.root)?;
             }
+            for package in [Package::Reports, Package::Tags] {
+                if let Err(e) = package.prune(&copy.config.root) {
+                    tracing::warn!(%e,"Extension cleanup deferred");
+                }
+            }
             Ok::<_, anyhow::Error>(())
         })
         .await;
