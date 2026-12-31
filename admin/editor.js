@@ -199,6 +199,11 @@
     }
     if(value.recognition){
       lastValue=value;
+      kind.hidden=!value.recognition.rao;
+      document.querySelector('label[for="record-kind"]').hidden=kind.hidden;
+      $('refresh-metadata').hidden=!value.recognition.automatic;
+      if(value.recognition.automatic && !value.recognition.remaining)
+        $('refresh-status').textContent='Автопоиск приостановлен. Запросите доступ в настройках.';
       inform(value);
       if(refreshSnapshot!==undefined){
         if(!value.report){
@@ -221,7 +226,7 @@
       dirty = false;
     }
     $('edit-cover').src = /^\/covers\/[a-f0-9]{64}\.webp$/.test(value.track.art) ? value.track.art : '/covers/fallback.svg';
-    $('refresh-metadata').disabled=saving || !!lastValue?.recognition?.pending;
+    $('refresh-metadata').disabled=saving || !lastValue?.recognition?.remaining || !!lastValue?.recognition?.pending;
     $('remove-cover').disabled = value.track.art === '/covers/fallback.svg';
   }
   function busy(value) {
@@ -230,7 +235,7 @@
     $('cover-dropzone').classList.remove('is-dragging');
     $('cover-ready').textContent = value ? 'Дождитесь сохранения' : 'Сохранится автоматически';
     for (const form of [$('metadata-form'), $('cover-form')]) for (const input of form.elements) input.disabled = value;
-    $('refresh-metadata').disabled=value || !!lastValue?.recognition?.pending;
+    $('refresh-metadata').disabled=value || !lastValue?.recognition?.remaining || !!lastValue?.recognition?.pending;
   }
   async function action(callback, status) {
     if (saving) return;

@@ -211,6 +211,24 @@
     lastSearchMode=mode;
   }
   let fillPending=false,fillTimer;
+  function renderAccess(value) {
+    const active=value.remaining>0, pending=value.grant==='pending' && !!value.code;
+    const button=$('fill-install'), bot=$('fill-bot');
+    button.hidden=active||pending;
+    button.textContent=value.installed?'Запросить распознавания':'Подключить через Telegram';
+    bot.hidden=!pending;
+    if(pending)bot.href='https://t.me/VachaCastBot?start='+encodeURIComponent(value.code);
+    else bot.removeAttribute('href');
+    $('fill-balance').textContent=active?'Осталось распознаваний: '+value.remaining:
+      pending?'Откройте бота, нажмите «Запустить» и укажите название станции. После одобрения поиск подключится автоматически. Ссылка действует сутки.':
+      value.grant==='denied'?'Заявка отклонена.':value.installed?'Автопоиск приостановлен. Запросите новый лимит в Telegram.':'Доступ выдаётся по заявке. Расходуется одно распознавание за успешный поиск.';
+    $('fill-control').hidden=!active;
+    $('fill-enabled').checked=active&&value.enabled;
+    renderLink(value.link,active&&value.enabled);
+    showSearchMode({...value,enabled:active&&value.enabled});
+    $('rao-install').hidden=!!value.rao;
+    $('rao-panel').hidden=!value.rao;
+  }
   async function autofill(action){
     if(fillPending)return;
     fillPending=true;
@@ -222,36 +240,31 @@
     try{
       const options=action?{method:'POST',headers:headers(),body:JSON.stringify(action)}:{};
       const value=await(await request('/admin/api/autofill',options)).json();
-      button.hidden=value.installed;
-      renderLink(value.link,value.enabled);
-      $('fill-control').hidden=!value.installed;
-      toggle.checked=value.enabled;
-      showSearchMode(value);
-      $('rao-panel').hidden = !(value.installed && value.enabled);
-      if ($('rao-panel').hidden) {
-        $('rao-panel').open = false;
-        $('rao-dialog').close();
-      }
-      if(action){
-        message('fill-status',action==='install'?'Автозаполнение подключено.':'Настройки сохранены.');
+      renderAccess(value);
+      if(action==='rao'){
+        $('rao-panel').open=true;
+      }else if(action && action!=='install'){
+        message('fill-status','Настройки сохранены.');
         fillTimer=setTimeout(()=>message('fill-status',''),3000);
       }
     }catch{
       if(action==='enable'||action==='disable')toggle.checked=action==='disable';
-      message('fill-status','Не удалось подтвердить состояние. Повторите попытку.',true);
+      message(action==='rao'?'rao-install-status':'fill-status','Не удалось подтвердить состояние. Повторите попытку.',true);
     }finally{
-      button.textContent='Подключить';
+      $('rao-install').disabled=false;
+      if(button.textContent==='Подключаем…')button.textContent='Подключить через Telegram';
       button.disabled=toggle.disabled=fillPending=false;
     }
   }
   if(isSettings){
     setInterval(async()=>{
-      if (!csrf || document.hidden || fillPending || !$('fill-enabled').checked) return;
+      if (!csrf || document.hidden || fillPending || (!$('fill-enabled').checked && $('fill-bot').hidden)) return;
       try {
         const value=await(await request('/admin/api/autofill',{signal:AbortSignal.timeout(6000)})).json();
-        if (!fillPending && $('fill-enabled').checked) showSearchMode(value);
+        if (!fillPending) renderAccess(value);
       } catch { }
     },5000);
+    $('rao-install').onclick=()=>autofill('rao');
     $('fill-install').onclick=()=>autofill('install');
     $('fill-enabled').onchange=e=>autofill(e.target.checked?'enable':'disable');
   }

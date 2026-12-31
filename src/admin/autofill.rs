@@ -1,5 +1,6 @@
 //! Downloadable, data-only catalogue adapter. Never execute remote code.
 use super::*;
+use anyhow::Context;
 use rusqlite::OptionalExtension;
 use serde_json::Value;
 use std::{fs, io::Write, path::Path, process::Command};
@@ -76,9 +77,75 @@ fn installed(app: &App) -> Result<Option<(Rules, bool)>> {
         .optional()?;
     Ok(row.and_then(|(raw, on)| verify(&raw).ok().map(|rules| (rules, on))))
 }
+pub(super) fn rao(app: &App) -> bool {
+    app.db
+        .connection
+        .lock()
+        .unwrap()
+        .query_row("SELECT rao FROM extensions WHERE id=1", [], |r| r.get(0))
+        .unwrap_or(false)
+}
+fn balance(app: &App) -> (String, i64, String) {
+    app.db
+        .connection
+        .lock()
+        .unwrap()
+        .query_row(
+            "SELECT state,remaining,code FROM extensions WHERE id=1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap_or_default()
+}
+pub(super) fn fields_enabled(app: &App) -> bool {
+    rao(app) || matches!(installed(app), Ok(Some((_, true))))
+}
+fn access(app: &App) -> Result<String> {
+    Ok(app.db.connection.lock().unwrap().query_row(
+        "SELECT access FROM extensions WHERE id=1",
+        [],
+        |r| r.get(0),
+    )?)
+}
+fn save_quota(app: &App, v: &Value) -> Result<()> {
+    let state = v["state"].as_str().context("missing state")?;
+    let left = v["remaining"].as_i64().context("missing balance")?;
+    let rev = v["rev"].as_i64().context("missing revision")?;
+    let code = v["code"].as_str().unwrap_or_default();
+    ensure!(
+        matches!(state, "approved" | "empty" | "pending" | "denied" | "new")
+            && (0..=1000).contains(&left)
+            && (state == "approved") == (left > 0)
+            && code.len() <= 64
+            && code
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c)),
+        "Invalid balance"
+    );
+    app.db.connection.lock().unwrap().execute(
+        "UPDATE extensions SET state=?1,remaining=?2,rev=?3,code=?4 WHERE id=1 AND rev<=?3",
+        rusqlite::params![state, left, rev, code],
+    )?;
+    Ok(())
+}
+fn sync_grant(app: &App, start: bool) -> Result<()> {
+    let q = json!({"action":if start{"grant_start"}else{"grant_status"},"access":access(app)?})
+        .to_string();
+    let v: Value = serde_json::from_slice(&fetch(LINK, Some(&q), 8192)?)?;
+    if v["state"] == "approved" && !matches!(installed(app)?, Some((_, true))) {
+        let bytes = fetch(PACKAGE, None, 16384)?;
+        verify(&bytes)?;
+        app.db.connection.lock().unwrap().execute(
+            "INSERT OR REPLACE INTO metadata_extension VALUES(1,?1,1)",
+            [bytes],
+        )?;
+    }
+    save_quota(app, &v)
+}
 fn state(app: &App) -> Response {
+    let (grant, remaining, code) = balance(app);
     match installed(app) {
-        Ok(row) => Json(json!({"link":auth(app).0,"installed":row.is_some(),"search_mode":search_mode(),"enabled":row.is_some_and(|(_,on)|on)}))
+        Ok(row) => Json(json!({"grant":grant,"remaining":remaining,"code":code,"rao":rao(app),"link":auth(app).0,"installed":row.is_some(),"search_mode":search_mode(),"enabled":row.is_some_and(|(_,on)|on)}))
             .into_response(),
         Err(_) => failure(),
     }
@@ -105,6 +172,7 @@ async fn get_state(State(app): State<App>, headers: HeaderMap) -> Response {
 #[serde(rename_all = "lowercase")]
 enum Action {
     Install,
+    Rao,
     Enable,
     Disable,
 }
@@ -120,21 +188,22 @@ async fn change(
         return library::busy();
     };
     let result = match action {
+        Action::Rao => app
+            .db
+            .connection
+            .lock()
+            .unwrap()
+            .execute("UPDATE extensions SET rao=1 WHERE id=1", []),
         Action::Install => {
-            if matches!(installed(&app), Ok(Some(_))) {
-                return state(&app);
-            }
-            let Ok(Ok(bytes)) = tokio::task::spawn_blocking(|| fetch(PACKAGE, None, 16384)).await
-            else {
-                return failure();
+            let copy = app.clone();
+            return if matches!(
+                tokio::task::spawn_blocking(move || sync_grant(&copy, true)).await,
+                Ok(Ok(()))
+            ) {
+                state(&app)
+            } else {
+                failure()
             };
-            if verify(&bytes).is_err() {
-                return failure();
-            }
-            app.db.connection.lock().unwrap().execute(
-                "INSERT OR REPLACE INTO metadata_extension VALUES(1,?1,1)",
-                [bytes],
-            )
         }
         _ => app.db.connection.lock().unwrap().execute(
             "UPDATE metadata_extension SET enabled=?1 WHERE id=1",
@@ -281,7 +350,7 @@ fn search_mode() -> Option<&'static str> {
     }
 }
 pub(super) fn enabled(app: &App) -> bool {
-    matches!(installed(app), Ok(Some((_, true))))
+    matches!(installed(app), Ok(Some((_, true)))) && balance(app).1 > 0
 }
 pub(super) fn report(app: &App, id: &str) -> ReportFields {
     app.db
@@ -379,14 +448,22 @@ impl Rules {
         if query.to_string().len() > 7900 {
             query["hint"] = json!("");
         }
-        if overwrite
-            && app.db.connection.lock().unwrap().query_row(
-                "SELECT attempts=0 FROM metadata_queue WHERE track_id=?1",
+        let job = app
+            .db
+            .connection
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT job FROM recognition_jobs WHERE track_id=?1",
                 [&t.id],
-                |r| r.get::<_, bool>(0),
-            )?
-        {
-            query["refresh"] = json!(token());
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?
+            .unwrap_or_else(|| t.id.clone());
+        query["access"] = json!(access(app)?);
+        query["job"] = json!(job);
+        if overwrite {
+            query["refresh"] = json!(job);
         }
         if query.to_string().len() > 8192 {
             query["artist"] = json!("");
@@ -405,6 +482,9 @@ impl Rules {
             ensure!(polls < 12, "Catalogue timeout");
             std::thread::sleep(Duration::from_secs(2));
         };
+        if hit["quota"].is_object() {
+            save_quota(app, &hit["quota"])?;
+        }
         if hit["authorization"] == true {
             app.db.connection.lock().unwrap().execute(
                 "INSERT OR REPLACE INTO metadata_link VALUES(1,'required','')",
@@ -493,6 +573,9 @@ pub(super) struct Search {
 }
 
 pub(super) fn start(app: &App, track: &Track, name: &str, path: &Path) -> Option<Search> {
+    if !enabled(app) {
+        return None;
+    }
     start_search(app, track, name, path, false)
 }
 fn start_search(
@@ -737,15 +820,19 @@ fn done(app: &App, id: &str) {
         .execute("DELETE FROM metadata_queue WHERE track_id=?1", [id]);
 }
 pub(super) fn status(app: &App, id: Option<&str>) -> Value {
+    let (grant, left, _) = balance(app);
+    let automatic = matches!(installed(app), Ok(Some((_, true))));
     let db = app.db.connection.lock().unwrap();
     let mut tracks = std::collections::BTreeMap::new();
     let mut waiting = 0;
-    if let Ok(mut statement) = db.prepare(
-        "SELECT track_id, attempts>0 AND due>unixepoch() FROM metadata_queue
+    if left > 0
+        && let Ok(mut statement) = db.prepare(
+            "SELECT track_id, attempts>0 AND due>unixepoch() FROM metadata_queue
          WHERE (?1 IS NULL OR track_id=?1)
          AND EXISTS(SELECT 1 FROM metadata_extension WHERE enabled=1)",
-    ) && let Ok(rows) =
-        statement.query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?)))
+        )
+        && let Ok(rows) =
+            statement.query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?)))
     {
         for (key, delayed) in rows.flatten() {
             if delayed {
@@ -755,15 +842,28 @@ pub(super) fn status(app: &App, id: Option<&str>) -> Value {
         }
     }
     drop(db);
-    json!({"pending":tracks.len(),"waiting":waiting,"link":auth(app).0,"tracks":tracks})
+    json!({"rao":rao(app),"automatic":automatic,"grant":grant,"remaining":left,"pending":tracks.len(),"waiting":waiting,"link":auth(app).0,"tracks":tracks})
 }
 pub(crate) async fn retry(app: App) {
     let _ = app.db.connection.lock().unwrap().execute(
         "UPDATE metadata_queue SET due=unixepoch() WHERE attempts=0",
         [],
     );
+    let mut next = std::time::Instant::now();
     loop {
         tokio::time::sleep(Duration::from_secs(2)).await;
+        let (grant, left, _) = balance(&app);
+        if grant == "pending"
+            && std::time::Instant::now() >= next
+            && let Ok(_permit) = INSTALL.try_acquire()
+        {
+            let copy = app.clone();
+            let _ = tokio::task::spawn_blocking(move || sync_grant(&copy, false)).await;
+            next = std::time::Instant::now() + Duration::from_secs(10);
+        }
+        if left <= 0 {
+            continue;
+        }
         let item:Option<(String,bool)>=app.db.connection.lock().unwrap().query_row("SELECT track_id,EXISTS(SELECT 1 FROM metadata_refresh WHERE metadata_refresh.track_id=metadata_queue.track_id) FROM metadata_queue WHERE due<=unixepoch() AND EXISTS(SELECT 1 FROM metadata_extension WHERE enabled=1) ORDER BY due LIMIT 1",[],|r|Ok((r.get(0)?,r.get(1)?))).ok();
         let Some((id, overwrite)) = item else {
             continue;

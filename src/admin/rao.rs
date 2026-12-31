@@ -359,12 +359,12 @@ async fn handle(app: App, h: HeaderMap, action: Action) -> Response {
     if let Some(r) = library::guard(&app, &h, matches!(action, Action::Save(_))) {
         return r;
     }
-    if !autofill::enabled(&app) {
+    if !autofill::rao(&app) {
         return StatusCode::NOT_FOUND.into_response();
     }
     let root = app.config.root.clone();
     match tokio::task::spawn_blocking(move || serve(&root, action)).await {
-        Ok(Ok(mut r)) if autofill::enabled(&app) => {
+        Ok(Ok(mut r)) if autofill::rao(&app) => {
             r.headers_mut().insert(
                 header::CACHE_CONTROL,
                 HeaderValue::from_static("private, no-store"),

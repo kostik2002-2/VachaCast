@@ -181,7 +181,9 @@
     const el=$('recognition-status'), q=data.recognition;
     clearTimeout(recognitionTimer);
     const needsLink=['pending','required'].includes(q?.link);
-    if(q?.pending && needsLink){
+    if(q?.grant==='empty' && q.automatic){
+      el.textContent='Распознавания закончились. Запросите новый лимит в настройках. Файлы сохранены.';
+    }else if(q?.pending && needsLink){
       el.textContent='Файлы сохранены. Для распознавания откройте «Настройки» → «Автозаполнение треков» и подтвердите подключение.';
     }else if(q?.waiting){
       el.textContent='Сервис определения треков сейчас недоступен. '+(q.waiting===1?'Файл сохранён.':'Файлы сохранены. В очереди: '+q.waiting+'.')+' Когда связь восстановится, найденные теги и обложки добавятся автоматически.';

@@ -408,7 +408,7 @@ async fn library(
         .collect();
     library_order::sort(&mut found);
     let total = found.len();
-    let fill_enabled = autofill::enabled(&app);
+    let fill_enabled = autofill::fields_enabled(&app);
     let items: Vec<_> = found
         .into_iter()
         .skip(query.page * LIBRARY_PAGE_SIZE)
