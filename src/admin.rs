@@ -2,13 +2,14 @@
 mod air;
 pub(crate) mod autofill;
 mod broadcast;
+mod extensions;
 mod introductions;
 mod library;
 mod library_order;
 mod pages;
 mod password;
 mod playlists;
-pub(crate) mod rao;
+pub(crate) mod reports;
 mod settings;
 mod updates;
 use crate::{App, db::Track, import};
@@ -693,7 +694,7 @@ async fn upload(State(app): State<App>, request: Request) -> Response {
 pub fn routes() -> Router<App> {
     Router::new()
         .merge(autofill::routes())
-        .merge(rao::routes())
+        .merge(reports::routes())
         .merge(library::routes())
         .merge(air::routes())
         .merge(broadcast::routes())

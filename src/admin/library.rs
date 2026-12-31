@@ -89,8 +89,9 @@ async fn detail(
     match find(&app, &id) {
         Some(track) => match app.db.source_filename(&track.id) {
             Ok(filename) => {
-                let report =
-                    autofill::fields_enabled(&app).then(|| autofill::report(&app, &track.id));
+                let report = autofill::fields_enabled(&app)
+                    .then(|| autofill::report(&app, &track.id))
+                    .filter(|fields| fields.programme.is_none() || autofill::rao(&app));
                 let report_rev = report.as_ref().map(autofill::report_revision);
                 Json(json!({"track":track,"revision":revision(&track),"source_filename":filename,"recognition":autofill::status(&app,Some(&track.id)),"report":report.as_ref().map(autofill::ReportFields::editor),"report_revision":report_rev}))
                     .into_response()
@@ -262,7 +263,9 @@ async fn save(
         }
     }
     let serialized = if let Some(mut fields) = input.report.take() {
-        if !autofill::fields_enabled(&app) || (fields.programme.is_some() && !autofill::rao(&app)) {
+        if !autofill::fields_enabled(&app)
+            || ((fields.programme.is_some() || current.programme.is_some()) && !autofill::rao(&app))
+        {
             return changed();
         }
         if input.report_revision.as_deref() != Some(&autofill::report_revision(&current)) {

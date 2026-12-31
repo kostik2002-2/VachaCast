@@ -164,6 +164,8 @@ impl Db {
             CREATE TABLE IF NOT EXISTS metadata_extension(id INTEGER PRIMARY KEY CHECK(id=1),package BLOB NOT NULL,enabled INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS extensions(id INTEGER PRIMARY KEY CHECK(id=1),rao INTEGER NOT NULL,access TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'new',remaining INTEGER NOT NULL DEFAULT 0,rev INTEGER NOT NULL DEFAULT 0,code TEXT NOT NULL DEFAULT '');
             INSERT OR IGNORE INTO extensions(id,rao,access) VALUES(1,EXISTS(SELECT 1 FROM metadata_extension),lower(hex(randomblob(32))));
+            CREATE TABLE IF NOT EXISTS report_preferences(id INTEGER PRIMARY KEY CHECK(id=1),enabled INTEGER NOT NULL);
+            INSERT OR IGNORE INTO report_preferences VALUES(1,1);
             CREATE TABLE IF NOT EXISTS recognition_jobs(track_id TEXT PRIMARY KEY REFERENCES metadata_queue(track_id) ON DELETE CASCADE, job TEXT NOT NULL);
             CREATE TRIGGER IF NOT EXISTS recognition_job AFTER INSERT ON metadata_refresh BEGIN INSERT OR REPLACE INTO recognition_jobs VALUES(NEW.track_id,lower(hex(randomblob(32)))); END;
             CREATE TABLE IF NOT EXISTS smart_transitions(id INTEGER PRIMARY KEY CHECK(id=1));

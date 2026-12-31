@@ -1,28 +1,15 @@
-//! Downloadable, data-only catalogue adapter. Never execute remote code.
+//! Station-side settings, queue and library integration for optional extensions.
+use super::extensions::Package;
 use super::*;
 use anyhow::Context;
 use rusqlite::OptionalExtension;
 use serde_json::Value;
 use std::{fs, io::Write, path::Path, process::Command};
 
-const PACKAGE: &str = "https://api.cinemaprompt.ru/v1/module";
-const HASH: &str = "6cbbfc2a03195887023e5a21188e6abb09154913492c3c3a0f61b9aa37c7217e";
 static WORKERS: Semaphore = Semaphore::const_new(2);
 static INSTALL: Semaphore = Semaphore::const_new(1);
 
-#[derive(Deserialize)]
-struct Rules {
-    endpoint: String,
-    separators: Vec<String>,
-}
-fn verify(raw: &[u8]) -> Result<Rules> {
-    ensure!(
-        format!("{:x}", Sha256::digest(raw)) == HASH,
-        "Unknown catalogue package"
-    );
-    Ok(serde_json::from_slice(raw)?)
-}
-fn fetch(url: &str, query: Option<&str>, limit: usize) -> Result<Vec<u8>> {
+pub(super) fn fetch(url: &str, query: Option<&str>, limit: usize) -> Result<Vec<u8>> {
     let mut cmd = Command::new("curl");
     cmd.args([
         "-q",
@@ -63,27 +50,42 @@ fn fetch(url: &str, query: Option<&str>, limit: usize) -> Result<Vec<u8>> {
     );
     Ok(out.stdout)
 }
-fn installed(app: &App) -> Result<Option<(Rules, bool)>> {
-    let row = app
+
+fn installed(app: &App) -> Result<Option<(Package, bool)>> {
+    let enabled = app
         .db
         .connection
         .lock()
         .unwrap()
         .query_row(
-            "SELECT package,enabled FROM metadata_extension WHERE id=1",
+            "SELECT enabled FROM metadata_extension WHERE id=1",
             [],
-            |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, bool>(1)?)),
+            |r| r.get::<_, bool>(0),
         )
         .optional()?;
-    Ok(row.and_then(|(raw, on)| verify(&raw).ok().map(|rules| (rules, on))))
+    Ok(enabled.map(|on| (Package::Tags, on)))
 }
-pub(super) fn rao(app: &App) -> bool {
+pub(super) fn reports_installed(app: &App) -> bool {
     app.db
         .connection
         .lock()
         .unwrap()
         .query_row("SELECT rao FROM extensions WHERE id=1", [], |r| r.get(0))
         .unwrap_or(false)
+}
+pub(super) fn rao(app: &App) -> bool {
+    reports_installed(app)
+        && app
+            .db
+            .connection
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT enabled FROM report_preferences WHERE id=1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(false)
 }
 fn balance(app: &App) -> (String, i64, String) {
     app.db
@@ -133,11 +135,10 @@ fn sync_grant(app: &App, start: bool) -> Result<()> {
         .to_string();
     let v: Value = serde_json::from_slice(&fetch(LINK, Some(&q), 8192)?)?;
     if v["state"] == "approved" && !matches!(installed(app)?, Some((_, true))) {
-        let bytes = fetch(PACKAGE, None, 16384)?;
-        verify(&bytes)?;
+        Package::Tags.install(&app.config.root)?;
         app.db.connection.lock().unwrap().execute(
             "INSERT OR REPLACE INTO metadata_extension VALUES(1,?1,1)",
-            [bytes],
+            [b"installed".as_slice()],
         )?;
     }
     save_quota(app, &v)
@@ -145,7 +146,7 @@ fn sync_grant(app: &App, start: bool) -> Result<()> {
 fn state(app: &App) -> Response {
     let (grant, remaining, code) = balance(app);
     match installed(app) {
-        Ok(row) => Json(json!({"grant":grant,"remaining":remaining,"code":code,"rao":rao(app),"link":auth(app).0,"installed":row.is_some(),"search_mode":search_mode(),"enabled":row.is_some_and(|(_,on)|on)}))
+        Ok(row) => Json(json!({"grant":grant,"remaining":remaining,"code":code,"rao_installed":reports_installed(app),"rao":rao(app),"link":auth(app).0,"installed":row.is_some(),"search_mode":search_mode(),"enabled":row.is_some_and(|(_,on)|on)}))
             .into_response(),
         Err(_) => failure(),
     }
@@ -173,6 +174,8 @@ async fn get_state(State(app): State<App>, headers: HeaderMap) -> Response {
 enum Action {
     Install,
     Rao,
+    RaoOn,
+    RaoOff,
     Enable,
     Disable,
 }
@@ -188,12 +191,35 @@ async fn change(
         return library::busy();
     };
     let result = match action {
-        Action::Rao => app
-            .db
-            .connection
-            .lock()
-            .unwrap()
-            .execute("UPDATE extensions SET rao=1 WHERE id=1", []),
+        Action::Rao | Action::RaoOn | Action::RaoOff => {
+            let enable = !matches!(action, Action::RaoOff);
+            if enable {
+                let copy = app.clone();
+                if !matches!(
+                    tokio::task::spawn_blocking(move || super::reports::prepare(&copy)).await,
+                    Ok(Ok(()))
+                ) {
+                    return failure();
+                }
+            }
+            let mut db = app.db.connection.lock().unwrap();
+            let Ok(tx) = db.transaction() else {
+                return failure();
+            };
+            if tx
+                .execute("UPDATE extensions SET rao=1 WHERE id=1", [])
+                .is_err()
+                || tx
+                    .execute(
+                        "UPDATE report_preferences SET enabled=?1 WHERE id=1",
+                        [enable],
+                    )
+                    .is_err()
+            {
+                return failure();
+            }
+            tx.commit().map(|_| 1)
+        }
         Action::Install => {
             let copy = app.clone();
             return if matches!(
@@ -205,7 +231,7 @@ async fn change(
                 failure()
             };
         }
-        _ => app.db.connection.lock().unwrap().execute(
+        Action::Enable | Action::Disable => app.db.connection.lock().unwrap().execute(
             "UPDATE metadata_extension SET enabled=?1 WHERE id=1",
             [matches!(action, Action::Enable)],
         ),
@@ -224,20 +250,6 @@ pub(super) fn routes() -> Router<App> {
 }
 fn missing(s: &str) -> bool {
     s.trim().is_empty() || s == "Без названия"
-}
-fn artist_key(s: &str) -> String {
-    let normalized = key(s);
-    if normalized.is_empty() && !missing(s) && !s.chars().any(char::is_control) {
-        return s.trim().to_owned();
-    }
-    normalized
-}
-
-fn key(s: &str) -> String {
-    s.to_lowercase()
-        .chars()
-        .filter(|c| c.is_alphanumeric())
-        .collect()
 }
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -389,29 +401,7 @@ pub(super) fn refresh(app: &App, id: &str) -> Result<bool> {
     Ok(true)
 }
 
-impl Rules {
-    fn terms(&self, t: &Track, name: &str) -> Option<(String, String)> {
-        let stem = Path::new(name).file_stem()?.to_str()?;
-        let (a, b) = self
-            .separators
-            .iter()
-            .find_map(|sep| stem.split_once(sep))
-            .unwrap_or(("", ""));
-        let artist = if missing(&t.artist) {
-            a.trim()
-        } else {
-            &t.artist
-        };
-        let title = if missing(&t.title) {
-            b.trim()
-        } else {
-            &t.title
-        };
-        if artist_key(artist).is_empty() || key(title).is_empty() {
-            return None;
-        }
-        Some((artist.into(), title.into()))
-    }
+impl Package {
     fn lookup(
         &self,
         t: &mut Track,
@@ -420,34 +410,11 @@ impl Rules {
         input: Option<fs::File>,
         overwrite: bool,
     ) -> Result<(Option<Vec<u8>>, ReportFields)> {
-        let (artist, title) = self.terms(t, name).unwrap_or_default();
-        let fp = input.and_then(|f| fingerprint(f).ok()).unwrap_or_default();
-        let hint = name
-            .rsplit(['/', '\\'])
-            .next()
-            .and_then(|s| Path::new(s).file_stem())
-            .and_then(|s| s.to_str())
-            .unwrap_or_default()
-            .chars()
-            .filter(|c| !c.is_control())
-            .take(360)
-            .collect::<String>();
-        if fp.is_empty() && artist.is_empty() && hint.is_empty() {
-            return Ok((None, ReportFields::default()));
-        }
         let (state, credential) = auth(app);
         ensure!(
             state != "required" && state != "pending",
             "Connection required"
         );
-        let mut query = json!({"artist":artist,"title":title,"duration":(t.duration.round() as u64).max(1),
-        "report":true,"album":if overwrite || missing(&t.album){""}else{&t.album},"cover":overwrite || t.art=="/covers/fallback.svg","fingerprint":fp,"token":credential,
-        "artist_tag":!overwrite && !missing(&t.artist),"title_tag":!overwrite && !missing(&t.title)});
-        query["async"] = json!(true);
-        query["hint"] = json!(hint);
-        if query.to_string().len() > 7900 {
-            query["hint"] = json!("");
-        }
         let job = app
             .db
             .connection
@@ -460,28 +427,10 @@ impl Rules {
             )
             .optional()?
             .unwrap_or_else(|| t.id.clone());
-        query["access"] = json!(access(app)?);
-        query["job"] = json!(job);
-        if overwrite {
-            query["refresh"] = json!(job);
-        }
-        if query.to_string().len() > 8192 {
-            query["artist"] = json!("");
-            query["title"] = json!("");
-            query["album"] = json!("");
-        }
-        let body = query.to_string();
-        let mut polls = 0;
-        let hit = loop {
-            let response: Value =
-                serde_json::from_slice(&fetch(&self.endpoint, Some(&body), 3 * 1024 * 1024)?)?;
-            if response["pending"] != true {
-                break response;
-            }
-            polls += 1;
-            ensure!(polls < 12, "Catalogue timeout");
-            std::thread::sleep(Duration::from_secs(2));
-        };
+
+        self.install(&app.config.root)?;
+        let request = json!({"name":name,"audio":input.is_some(),"track":{"artist":t.artist,"title":t.title,"duration":t.duration,"art":t.art,"album":t.album},"overwrite":overwrite,"credential":credential,"job":job,"access":access(app)?});
+        let hit = self.invoke(&app.config.root, &request, input)?;
         if hit["quota"].is_object() {
             save_quota(app, &hit["quota"])?;
         }
@@ -501,15 +450,6 @@ impl Rules {
             return Ok((None, ReportFields::default()));
         }
         let field = |k: &str| hit[k].as_str().unwrap_or("").trim().to_owned();
-        let matched_artist = artist_key(&field("artist"));
-        let matched_title = key(&field("title"));
-        let identified = (hit["recognized"] == true && !fp.is_empty())
-            || (hit["catalog_verified"] == true && (!artist.is_empty() || !hint.is_empty()))
-            || (matched_artist == artist_key(&artist) && matched_title == key(&title));
-        if !identified || matched_artist.is_empty() || matched_title.is_empty() {
-            tracing::warn!("Rejected catalogue result, skipping automatic retries");
-            return Ok((None, ReportFields::default()));
-        }
         for (value, k) in [
             (&mut t.artist, "artist"),
             (&mut t.title, "title"),
@@ -979,43 +919,6 @@ async fn link(State(app): State<App>, headers: HeaderMap, Json(action): Json<Str
     }
     Json(json!({"link":status,"url":url})).into_response()
 }
-fn fingerprint(input: fs::File) -> Result<String> {
-    let out = Command::new("timeout")
-        .args([
-            "--kill-after=2",
-            "25",
-            "ffmpeg",
-            "-v",
-            "error",
-            "-nostdin",
-            "-protocol_whitelist",
-            "pipe",
-            "-format_whitelist",
-            "mp3,flac",
-            "-threads",
-            "1",
-            "-i",
-            "pipe:0",
-            "-map",
-            "0:a:0",
-            "-t",
-            "120",
-            "-ar",
-            "11025",
-            "-ac",
-            "1",
-            "-f",
-            "chromaprint",
-            "-fp_format",
-            "base64",
-            "pipe:1",
-        ])
-        .stdin(input)
-        .output()?;
-    ensure!(out.status.success(), "Fingerprint generation failed");
-    Ok(String::from_utf8(out.stdout)?.trim().to_owned())
-}
-
 #[test]
 fn label_is_only_a_hint() {
     let mut old: ReportFields =
@@ -1031,13 +934,4 @@ fn label_is_only_a_hint() {
     assert_eq!(old.editor()["label"], "Example");
     let stored = serde_json::to_value(old).unwrap();
     assert!(stored.get("label").is_none() && stored.get("isrc").is_none());
-}
-
-#[test]
-fn symbolic_artists_are_distinct() {
-    assert_eq!(artist_key(" ##### "), "#####");
-    assert_ne!(artist_key("#####"), artist_key("####"));
-    assert_ne!(artist_key("#####"), artist_key(""));
-    assert_eq!(artist_key("   "), "");
-    assert_eq!(artist_key("AC/DC"), "acdc");
 }
