@@ -6,6 +6,8 @@ import sqlite3
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
 
 import restore
 
@@ -27,13 +29,13 @@ class Transfer(unittest.TestCase):
         self.files = {restore.DB: (self.root / restore.DB).read_bytes(),
                       "library/test.mp3": b"audio", "covers/test.webp": b"art"}
 
-    def pack(self):
+    def pack(self, version=1):
         hashes = []
         with self.archive.open("wb") as target:
             for name, body in self.files.items():
                 hashes.append(hashlib.sha256(name.encode() + b"\0" + body).hexdigest())
                 self.record(target, name, body)
-            manifest = dict(format=1, version="test", sha256=hashes)
+            manifest = dict(format=version, version="test", sha256=hashes)
             self.record(target, "VachaCast.json", json.dumps(manifest).encode())
             target.write(bytes(1024))
 
@@ -58,6 +60,62 @@ class Transfer(unittest.TestCase):
             self.assertEqual((self.stage / name).read_bytes(), b"example")
             for folder in ("data", "site"):
                 self.assertFalse((self.stage / folder / name).exists())
+
+    def test_complete_runtime(self):
+        for name in restore.RUNTIME:
+            self.files[name] = b"fixture"
+        self.pack(2)
+        restore.unpack(self.archive, self.stage)
+        self.assertTrue((self.stage / "runtime/vachacast-engine").is_file())
+        self.assertFalse((self.stage / "data/runtime").exists())
+
+    def test_incomplete_runtime(self):
+        self.files["runtime/system.tar"] = b"partial"
+        self.pack(2)
+        with self.assertRaisesRegex(ValueError, "комплект"):
+            restore.unpack(self.archive, self.stage)
+
+    def test_refuse_existing_installation(self):
+        with self.assertRaisesRegex(ValueError, "новый каталог"):
+            restore.bootstrap(self.root, self.stage, "0.8.33")
+
+    def test_local_ports(self):
+        config = restore.station_config("example", "vachacast")
+        for service in config["services"].values():
+            self.assertTrue(service["ports"][0].startswith("127.0.0.1:"))
+            self.assertEqual(service["user"], "10001:10001")
+            self.assertTrue(service["read_only"])
+            self.assertEqual(service["cap_drop"], ["ALL"])
+
+    def simulate(self, healthy):
+        for name in restore.RUNTIME:
+            self.files[name] = b"fixture"
+        self.pack(2)
+        restore.unpack(self.archive, self.stage)
+        target = self.root / "station"
+        result = SimpleNamespace(returncode=0, stdout=json.dumps(dict(version="0.8.33", healthy=healthy)))
+        with patch.object(restore, "ensure_docker"), patch.object(restore.shutil, "which", return_value=None), \
+                patch.object(restore.os, "chown"), patch.object(restore.time, "sleep"), \
+                patch.object(restore.subprocess, "check_output", return_value=b""), \
+                patch.object(restore.subprocess, "run", return_value=result) as run:
+            if healthy:
+                restore.bootstrap(target, self.stage, "0.8.33")
+                self.assertTrue((target / "data/library/test.mp3").is_file())
+                self.assertFalse((target / "runtime").exists())
+                self.assertIn("FROM scratch", (self.stage / "runtime/Dockerfile").read_text())
+                self.assertTrue(any("--pull=false" in c.args[0] for c in run.call_args_list))
+                self.assertTrue(any("never" in c.args[0] for c in run.call_args_list))
+            else:
+                with self.assertRaises(RuntimeError):
+                    restore.bootstrap(target, self.stage, "0.8.33")
+                self.assertFalse(target.exists())
+                self.assertEqual(run.call_args.args[0][-1], "down")
+
+    def test_mock_boot(self):
+        self.simulate(True)
+
+    def test_mock_rollback(self):
+        self.simulate(False)
 
     def test_escape(self):
         self.files["site/../../outside"] = b"blocked"
