@@ -42,6 +42,46 @@ struct Snapshot {
 }
 
 impl Snapshot {
+    // Capture only the immutable runtime of the standard Debian amd64 image.
+    // Never mount the Docker socket or archive the host environment.
+    fn runtime(&mut self) -> Result<()> {
+        let root = self.dir.0.join("runtime");
+        fs::create_dir(&root)?;
+        let engine = root.join("vachacast-engine");
+        fs::copy("/proc/self/exe", &engine)?;
+        self.add(&engine)?;
+        let image = root.join("system.tar");
+        let archive = fs::File::create(&image)?;
+        let status = std::process::Command::new("/usr/bin/tar")
+            .current_dir("/")
+            .env_clear()
+            .args(["--create", "--file=-", "--numeric-owner", "--format=gnu"])
+            .args([
+                "bin", "lib", "lib64", "usr/lib64", "usr/lib/x86_64-linux-gnu",
+                "usr/bin/ffmpeg", "usr/bin/ffprobe", "usr/bin/tini",
+                "usr/bin/icecast2", "usr/bin/curl", "usr/bin/timeout",
+                "usr/bin/sh", "usr/bin/dash", "usr/bin/tar", "usr/bin/env",
+                "usr/share/icecast2", "usr/share/doc/vachacast-engine",
+                "etc/ssl/certs/ca-certificates.crt", "etc/nsswitch.conf",
+                "etc/ld.so.cache", "etc/passwd", "etc/group",
+            ])
+            .stdout(archive)
+            .stdin(std::process::Stdio::null())
+            .status()?;
+        ensure!(status.success(), "Incomplete runtime snapshot");
+        self.add(&image)?;
+        for (name, bytes) in [
+            ("agent.py", include_bytes!("../../../updater/agent.py").as_slice()),
+            ("install.py", include_bytes!("../../../updater/install.py").as_slice()),
+            ("release-public.pem", include_bytes!("../../../updater/release-public.pem").as_slice()),
+        ] {
+            let path = root.join(name);
+            fs::write(&path, bytes)?;
+            self.add(&path)?;
+        }
+        Ok(())
+    }
+
     fn add(&mut self, path: &Path) -> Result<()> {
         let name = path
             .strip_prefix(&self.dir.0)?
@@ -123,6 +163,7 @@ impl Snapshot {
             fs::write(&path, bytes)?;
             snap.add(&path)?;
         }
+        snap.runtime()?;
         let db = dir.join("vachacast.sqlite3");
         {
             let _gate = app.library_gate.blocking_lock();
@@ -150,7 +191,7 @@ impl Snapshot {
 
     fn manifest(&self, hashes: &[String]) -> Result<Vec<u8>> {
         Ok(serde_json::to_vec(
-            &json!({"version":env!("CARGO_PKG_VERSION"),"format":1,"created_at":self.created,"sha256":hashes}),
+            &json!({"version":env!("CARGO_PKG_VERSION"),"format":2,"created_at":self.created,"sha256":hashes}),
         )?)
     }
     fn length(&self) -> Result<u64> {
