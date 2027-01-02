@@ -57,13 +57,34 @@ impl Snapshot {
             .env_clear()
             .args(["--create", "--file=-", "--numeric-owner", "--format=gnu"])
             .args([
-                "bin", "lib", "lib64", "usr/lib64", "usr/lib/x86_64-linux-gnu",
-                "usr/bin/ffmpeg", "usr/bin/ffprobe", "usr/bin/tini",
-                "usr/bin/icecast2", "usr/bin/curl", "usr/bin/timeout",
-                "usr/bin/sh", "usr/bin/dash", "usr/bin/tar", "usr/bin/env",
-                "usr/share/icecast2", "usr/share/doc/vachacast-engine",
-                "etc/ssl/certs/ca-certificates.crt", "etc/nsswitch.conf",
-                "etc/ld.so.cache", "etc/passwd", "etc/group",
+                "bin",
+                "lib",
+                "lib64",
+                "usr/lib64",
+                "usr/lib/x86_64-linux-gnu",
+                "usr/bin/ffmpeg",
+                "usr/bin/ffprobe",
+                "usr/bin/tini",
+                "usr/bin/icecast2",
+                "usr/bin/curl",
+                "usr/bin/timeout",
+                "usr/bin/sh",
+                "usr/bin/dash",
+                "usr/bin/tar",
+                "usr/bin/env",
+                "usr/share/icecast2",
+                // Debian serves these assets through symlinks. Never include icecast.xml.
+                "etc/icecast2/web",
+                "etc/icecast2/admin",
+                "usr/share/doc/vachacast-engine",
+                "etc/ssl/certs/ca-certificates.crt",
+                "etc/nsswitch.conf",
+                "etc/ld.so.cache",
+                // The Debian FFmpeg dependency chain resolves these through /etc.
+                "etc/alternatives/libblas.so.3-x86_64-linux-gnu",
+                "etc/alternatives/liblapack.so.3-x86_64-linux-gnu",
+                "etc/passwd",
+                "etc/group",
             ])
             .stdout(archive)
             .stdin(std::process::Stdio::null())
@@ -71,9 +92,18 @@ impl Snapshot {
         ensure!(status.success(), "Incomplete runtime snapshot");
         self.add(&image)?;
         for (name, bytes) in [
-            ("agent.py", include_bytes!("../../../updater/agent.py").as_slice()),
-            ("install.py", include_bytes!("../../../updater/install.py").as_slice()),
-            ("release-public.pem", include_bytes!("../../../updater/release-public.pem").as_slice()),
+            (
+                "agent.py",
+                include_bytes!("../../../updater/agent.py").as_slice(),
+            ),
+            (
+                "install.py",
+                include_bytes!("../../../updater/install.py").as_slice(),
+            ),
+            (
+                "release-public.pem",
+                include_bytes!("../../../updater/release-public.pem").as_slice(),
+            ),
         ] {
             let path = root.join(name);
             fs::write(&path, bytes)?;
