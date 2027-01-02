@@ -49,6 +49,16 @@ class Transfer(unittest.TestCase):
         self.assertEqual(restore.unpack(self.archive, self.stage), "test")
         self.assertEqual((self.stage / "data/library/test.mp3").read_bytes(), b"audio")
 
+    def test_helpers_stay_outside_station(self):
+        for name in restore.HELPERS:
+            self.files[name] = b"example"
+        self.pack()
+        restore.unpack(self.archive, self.stage)
+        for name in restore.HELPERS:
+            self.assertEqual((self.stage / name).read_bytes(), b"example")
+            for folder in ("data", "site"):
+                self.assertFalse((self.stage / folder / name).exists())
+
     def test_escape(self):
         self.files["site/../../outside"] = b"blocked"
         self.pack()

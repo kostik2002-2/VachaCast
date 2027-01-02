@@ -4,6 +4,9 @@ use std::{fs, path::Path};
 use tokio::io::{AsyncReadExt, DuplexStream};
 use tokio_util::io::ReaderStream;
 
+const RESTORE: &[u8] = include_bytes!("../../../tools/restore.py");
+const GUIDE: &str = "ВОССТАНОВЛЕНИЕ.txt";
+
 #[derive(Deserialize)]
 pub(super) struct Ticket {
     csrf: String,
@@ -22,7 +25,7 @@ pub(super) async fn restore_tool(State(app): State<App>, headers: HeaderMap) -> 
             ),
             (header::CACHE_CONTROL, "no-store"),
         ],
-        include_bytes!("../../../tools/restore.py").as_slice(),
+        RESTORE,
     )
         .into_response()
 }
@@ -34,6 +37,7 @@ struct Entry {
 struct Snapshot {
     dir: BackupDirectory,
     entries: Vec<Entry>,
+    created: String,
     _permit: tokio::sync::OwnedSemaphorePermit,
 }
 
@@ -99,11 +103,26 @@ impl Snapshot {
             fs::remove_dir_all(&dir)?;
         }
         fs::DirBuilder::new().mode(0o700).create(&dir)?;
+        let (created, local): (String,String) = rusqlite::Connection::open_in_memory()?.query_row(
+            "SELECT strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%d.%m.%Y в %H:%M:%S','now','+3 hours')",
+            [], |r| Ok((r.get(0)?,r.get(1)?)))?;
         let mut snap = Self {
+            created,
             dir: BackupDirectory(dir.clone()),
             entries: vec![],
             _permit: permit,
         };
+        // Put both helpers before the media so sequential readers can stop early.
+        let guide = format!(
+            include_str!("../../../tools/restore-guide.txt"),
+            version = env!("CARGO_PKG_VERSION"),
+            created = local
+        );
+        for (name, bytes) in [(GUIDE, guide.as_bytes()), ("restore.py", RESTORE)] {
+            let path = dir.join(name);
+            fs::write(&path, bytes)?;
+            snap.add(&path)?;
+        }
         let db = dir.join("vachacast.sqlite3");
         {
             let _gate = app.library_gate.blocking_lock();
@@ -131,7 +150,7 @@ impl Snapshot {
 
     fn manifest(&self, hashes: &[String]) -> Result<Vec<u8>> {
         Ok(serde_json::to_vec(
-            &json!({"version":env!("CARGO_PKG_VERSION"),"format":1,"sha256":hashes}),
+            &json!({"version":env!("CARGO_PKG_VERSION"),"format":1,"created_at":self.created,"sha256":hashes}),
         )?)
     }
     fn length(&self) -> Result<u64> {

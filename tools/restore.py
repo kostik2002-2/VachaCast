@@ -14,6 +14,7 @@ import tempfile
 import time
 
 DB = "vachacast.sqlite3"
+HELPERS = {"ВОССТАНОВЛЕНИЕ.txt", "restore.py"}
 FOLDERS = {"library", "covers", "trash", "extensions", "rao"}
 
 
@@ -59,9 +60,10 @@ def unpack(archive, stage):
                 break
             parts = name.split("/")
             require(all(p not in ("", ".", "..") for p in parts) and "\\" not in name
-                    and (name == DB or (len(parts) > 1 and parts[0] in FOLDERS | {"site"})),
+                    and (name == DB or name in HELPERS or (len(parts) > 1 and parts[0] in FOLDERS | {"site"})),
                     "Недопустимый путь")
-            dest = (stage if parts[0] == "site" else data) / name
+            # Verify helper bytes with the archive, but never execute or deploy them.
+            dest = (stage if name in HELPERS or parts[0] == "site" else data) / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             digest = hashlib.sha256(name.encode() + b"\0")
             left = item.size
