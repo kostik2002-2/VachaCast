@@ -196,7 +196,8 @@ async fn security(request: Request, next: Next) -> Response {
         .insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
     response.headers_mut().insert(
         header::REFERRER_POLICY,
-        HeaderValue::from_static("no-referrer"),
+        // Native backup form POSTs need an Origin, even with no external referrer.
+        HeaderValue::from_static("same-origin"),
     );
     response
 }

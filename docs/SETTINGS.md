@@ -48,6 +48,10 @@ its `admin_credentials` row in SQLite and set a new bootstrap env password befor
 starting it again. Do not do this against a running database. Multiple concurrent
 engine processes sharing one database are not supported.
 
+## Full station download
+
+POST `/admin/api/backup/station` uses an owner session, same-origin checks and a CSRF form value. The browser streams the TAR attachment directly to disk. GET `/admin/api/backup/restore.py` supplies the matching restore utility to the owner. See [BACKUP.md](BACKUP.md).
+
 ## Database download and storage
 
 POST `/admin/api/backup` requires session, CSRF and allowed Origin. It uses the

@@ -4,7 +4,7 @@ use crate::*;
 use axum::{extract::Request, http::header};
 use tower::ServiceExt;
 
-fn allowed(path: &str) -> bool {
+pub(crate) fn allowed(path: &str) -> bool {
     // ServeDir percent-decodes the URL, so inspect that same decoded path.
     let bytes = path.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());

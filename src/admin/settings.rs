@@ -1,6 +1,7 @@
 //! General radio settings, program information and an authenticated DB export.
 use super::*;
 use crate::db::RadioSettings;
+mod archive;
 
 async fn page(State(app): State<App>, headers: HeaderMap, uri: Uri) -> Response {
     if !app.admin.enabled {
@@ -289,5 +290,7 @@ pub(super) fn routes() -> Router<App> {
         .route("/admin/api/listener-statistics", get(listener_statistics))
         .route("/admin/api/storage", get(storage))
         .route("/admin/api/backup", post(backup))
+        .route("/admin/api/backup/station", post(archive::download))
+        .route("/admin/api/backup/restore.py", get(archive::restore_tool))
         .route("/admin/api/password", post(password::change))
 }

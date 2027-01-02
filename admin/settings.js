@@ -318,6 +318,11 @@
         setTimeout(()=>location.replace('/admin?password-changed=1&next='+encodeURIComponent('/admin/settings')),2000);
       }catch(error){message('password-status',error.message,true);changing=false;$('password-save').disabled=false;}
     });
+    $('station-backup').addEventListener('submit',event=>{
+      if(!csrf){event.preventDefault();message('backup-status','Обновите страницу и повторите попытку.',true);return;}
+      event.currentTarget.elements.namedItem('csrf').value=csrf;
+      message('backup-status','Дождитесь окончания загрузки в браузере. До её завершения оставьте станцию включённой.');
+    });
     $('backup-download').addEventListener('click',async()=>{
       $('backup-download').disabled=true;message('backup-status','Создаём резервную копию…');
       try{const response=await request('/admin/api/backup',{method:'POST',headers:headers()});const blob=await response.blob();const url=URL.createObjectURL(blob);
